@@ -18,6 +18,8 @@ describe('isActive', () => {
     expect(isActive('/app/projects/42', '/app/projects')).toBe(true);
     expect(isActive('/app/projects-archive', '/app/projects')).toBe(false);
     expect(isActive('/pricing', '/')).toBe(false);
+    expect(isActive('/app/tools', '/app', true)).toBe(false);
+    expect(isActive('/app', '/app', true)).toBe(true);
   });
 });
 

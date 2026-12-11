@@ -14,4 +14,7 @@ export const RULES = {
   resetByEmail: { id: 'reset:email', limit: 3, windowSeconds: 3600 },
   confirmByIp: { id: 'confirm:ip', limit: 30, windowSeconds: 600 },
   passwordUpdateByUser: { id: 'password-update:user', limit: 5, windowSeconds: 600 },
+  // Product writes: generous, only there to stop scripted abuse of the database.
+  activityByUser: { id: 'activity:user', limit: 240, windowSeconds: 3600 },
+  favoritesByUser: { id: 'favorites:user', limit: 120, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitRule>;

@@ -7,6 +7,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { Wordmark } from '@/components/ui/wordmark';
 
 const LINKS: ReadonlyArray<{ href: Route; label: string }> = [
+  { href: '/tools', label: 'Tools' },
   { href: '/#first-release', label: 'First release' },
   { href: '/#platform', label: 'Platform' },
   { href: '/pricing', label: 'Pricing' },

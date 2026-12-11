@@ -62,18 +62,18 @@ Make entrepreneurship, creativity, productivity and digital opportunity accessib
 
 All run **entirely in the browser**:
 
-| Tool                                                                      | Notes                                              |
-| ------------------------------------------------------------------------- | -------------------------------------------------- |
-| PDF merge / split / reorder                                               | `pdf-lib`, no upload                               |
-| Image compress / resize / convert (JPEG, PNG, WebP, AVIF where supported) | Canvas / WebCodecs                                 |
-| Invoice generator → PDF                                                   | Saved as a project (Plus+) or exported locally     |
-| QR code generator (URL, text, vCard, Wi-Fi)                               | SVG / PNG export                                   |
-| Password & passphrase generator                                           | `crypto.getRandomValues`                           |
-| Word / character / reading-time counter                                   |                                                    |
-| JSON formatter & validator                                                |                                                    |
-| Colour contrast checker (WCAG)                                            |                                                    |
-| Case / slug converter                                                     |                                                    |
-| Unit & currency-free converters                                           | No live FX rates in Phase 1, so no stale-data risk |
+| Tool                                                                      | Notes                                                            |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| PDF merge / split / reorder                                               | `pdf-lib`, no upload                                             |
+| Image compress / resize / convert (JPEG, PNG, WebP, AVIF where supported) | Canvas / WebCodecs                                               |
+| Invoice generator → PDF                                                   | Saved as a project (Plus+) or exported locally                   |
+| QR code generator (URL, text, vCard, Wi-Fi)                               | SVG / PNG export                                                 |
+| Password & passphrase generator                                           | `crypto.getRandomValues`; passphrases pending a vetted word list |
+| Word / character / reading-time counter                                   |                                                                  |
+| JSON formatter & validator                                                |                                                                  |
+| Colour contrast checker (WCAG)                                            |                                                                  |
+| Case / slug converter                                                     |                                                                  |
+| Unit & currency-free converters                                           | No live FX rates in Phase 1, so no stale-data risk               |
 
 Each tool must be fully working, tested, and listed in the tool registry with metadata (category, keywords, plan requirement, processing location).
 

@@ -46,7 +46,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - Sign up / sign in / sign out / verify email / reset password; optional magic link and Google OAuth (F-5).
 - Route protection in `proxy.ts`; rate limiting on auth routes.
 - **Exit:** E2E: new user signs up, verifies, lands on an empty dashboard; RLS tests pass.
-- **Status (2026-12-11):** built on branch `m2-auth`: email + password with confirmation, sign-in, sign-out, password reset, protected routes, rate limiting, profiles and DB-driven plans. 21 pgTAP, 97 unit and 31 E2E tests pass. Google OAuth deferred until the founder creates a Google Cloud OAuth client; magic link not built (not in the approved F-5 default).
+- **Status (2026-12-11):** merged to `main` (PR #1): email + password with confirmation, sign-in, sign-out, password reset, protected routes, rate limiting, profiles and DB-driven plans. 21 pgTAP, 97 unit and 31 E2E tests pass. Google OAuth deferred until the founder creates a Google Cloud OAuth client; magic link not built (not in the approved F-5 default).
 
 ### M3 · Tools framework and first utilities (~5 days)
 
@@ -54,6 +54,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - Ship the Phase 1 tool set (PRODUCT §5.5), each with unit tests and an E2E smoke test.
 - `favorites` and `activity_events` tables + RLS; star/unstar; activity recorded on use.
 - **Exit:** every listed tool works offline after load; no network request carries file data (verified in E2E).
+- **Status (2026-12-11):** built on branch `m3-tools`: 11 local tools (merge PDF, split/reorder PDF, image compress/resize/convert incl. AVIF where the browser supports it, invoice → PDF, QR code, password generator, word counter, JSON formatter, contrast checker, case/slug converter, unit converter), public `/tools` pages and the workspace `/app/tools` with favorites and activity recording. 38 pgTAP, 187 unit and 72 E2E tests pass, including offline + no-upload checks for every file tool. Not yet built: the **passphrase** option (needs a vetted word list, e.g. the EFF list, added as a reviewed dependency or asset); activity viewing and retention are M4.
 
 ### M4 · Dashboard and universal search (~3 days)
 

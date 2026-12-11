@@ -107,6 +107,8 @@ type ToolDefinition = {
 
 Heavy engines (PDF, image) run in Web Workers so the UI stays responsive. Batch limits for local tools are enforced in the UI only, since they cost us nothing and cannot be enforced against a determined user anyway. Anything that costs money (AI, storage) is enforced on the server.
 
+**As built (M3).** `src/modules/tools/registry.ts` holds the metadata only (safe on server and client); `tool-component.tsx` maps each slug to a code-split UI instead of a `load` field. Pure engines live in `engines/` and are unit-tested; workers in `workers/` wrap them with a small id-based message protocol (`client.ts`) and are started when the tool mounts, so a tool keeps working offline once its page has loaded. Tools are public at `/tools/[slug]` (F-6) and in the workspace at `/app/tools/[slug]`; signed-in visitors to a public tool page are redirected to the workspace one, which adds favorites and activity. Activity is recorded once per page view through `recordToolUse` (tool slug only) and is best effort: a failed write never breaks the tool. Plan resolution is `src/lib/entitlements` `getPlanFor`, which returns Free for everyone until M6. The Playwright suite proves the privacy claim for every file tool: it goes offline before choosing files, runs the tool, and asserts that no request left the origin or carried the test file's marker bytes.
+
 ### 3.2 Entitlements (server-side)
 
 ```ts
@@ -249,6 +251,11 @@ create table activity_events (
   created_at timestamptz not null default now()
 );
 create index on activity_events (user_id, created_at desc);
+```
+
+As built in M3 (`20261211000200_favorites_and_activity.sql`), the checks are narrower and widen as features ship: `favorites.item_type` allows only `'tool'` and `activity_events.kind` only `'tool.used'`; ids must be slugs; `user_id` defaults to `auth.uid()`; users cannot set `activity_events.created_at` (column grants) or edit events. The favorites plan limit is enforced by a `before insert` trigger using `plan_limit()` and `user_plan_id()` (the latter returns `'free'` until M6 replaces it). History retention by plan (`history_days`) is applied in M4.
+
+```sql
 
 create table credit_ledger (                  -- foundation for OMX Credits
   id bigint generated always as identity primary key,
@@ -317,7 +324,7 @@ Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc.
 
 ## 7. Privacy model
 
-- Local tools: files are processed in memory in the browser; the activity log stores only the tool slug and a count, never names or content.
+- Local tools: files are processed in memory in the browser; the activity log stores only the tool slug, never names or content. E2E tests verify that file tools work offline and that no request carries file data.
 - Saved data is limited to what the user explicitly saves (projects, plans, profile).
 - AI: business-plan inputs are sent to the selected provider; this is disclosed at the point of use and in the privacy policy.
 - Analytics: cookieless, aggregate (F-11). No ad trackers.
@@ -341,7 +348,7 @@ Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc.
 
 ## 10. Dependencies (planned)
 
-`next`, `react`, `typescript`, `tailwindcss` v4, `@supabase/supabase-js`, `@supabase/ssr`, `stripe`, `zod`, `@radix-ui/*` (via shadcn), `lucide-react`, `next-themes`, `cmdk`, `pdf-lib`, `qrcode`, `@upstash/ratelimit`, `@upstash/redis`, `@anthropic-ai/sdk`, `openai` (adapter, optional), `react-markdown` + `rehype-sanitize`, `docx` (Pro export), `@sentry/nextjs`, `resend`.
+`next`, `react`, `typescript`, `tailwindcss` v4, `@supabase/supabase-js`, `@supabase/ssr`, `stripe`, `zod`, `@radix-ui/*` (via shadcn), `lucide-react`, `next-themes`, `cmdk`, `@cantoo/pdf-lib` (maintained fork of `pdf-lib`, same API), `fflate` (ZIP), `qrcode`, `@upstash/ratelimit`, `@upstash/redis`, `@anthropic-ai/sdk`, `openai` (adapter, optional), `react-markdown` + `rehype-sanitize`, `docx` (Pro export), `@sentry/nextjs`, `resend`.
 Dev: `vitest`, `@testing-library/react`, `@axe-core/playwright`, `playwright`, `eslint`, `prettier`, `supabase` CLI, Stripe CLI.
 Exact versions are pinned at scaffold time to the latest stable releases.
 

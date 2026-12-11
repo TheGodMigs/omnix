@@ -98,8 +98,8 @@ function NavList({
 }) {
   return (
     <ul className="flex flex-col gap-0.5">
-      {nav.map(({ href, label, icon: Icon }) => {
-        const active = isActive(pathname, href);
+      {nav.map(({ href, label, icon: Icon, exact }) => {
+        const active = isActive(pathname, href, exact);
         return (
           <li key={href}>
             <Link
