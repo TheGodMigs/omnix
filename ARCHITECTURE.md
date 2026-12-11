@@ -157,7 +157,7 @@ interface AIProvider {
 
 ## 4. Database schema (Phase 1)
 
-All tables live in `public`, have RLS **enabled and forced**, and use `uuid` keys with `timestamptz` timestamps. `(select auth.uid())` is used in policies for planner caching.
+All tables live in `public`, have RLS **enabled** (not forced: `security definer` triggers run as the table owner), and use `uuid` keys with `timestamptz` timestamps. `(select auth.uid())` is used in policies for planner caching.
 
 ```sql
 -- Plans: configurable pricing & limits. Public read, write via service role / dashboard only.
@@ -294,12 +294,18 @@ Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc.
 
 - Supabase Auth via `@supabase/ssr` with HTTP-only cookies.
 - Server code uses `supabase.auth.getUser()` (validated against Supabase), never an unverified session from cookies, for authorization decisions.
-- `proxy.ts` (Next.js middleware) refreshes sessions and redirects unauthenticated `/app/**` requests.
-- Email verification required before AI or billing use. Leaked-password protection and minimum length 10 on. CAPTCHA on sign-up (Supabase supports Turnstile) if abuse appears. MFA (TOTP) planned for Phase 2.
+- `proxy.ts` refreshes sessions and redirects unauthenticated requests for protected paths (`/app/**`, `/reset-password`) to `/sign-in?next=…`. Marketing pages skip Supabase entirely. Layouts re-check the user (defence in depth).
+- Keys: Supabase's **publishable key** (`sb_publishable_…`) replaces the legacy anon key. The secret/service-role key is not used by the app yet.
+- Email + password with **required email confirmation**; passwords ≥ 10 characters with letters and digits (`supabase/config.jsonc` and zod agree). `secure_password_change` on.
+- Email links (confirm, recovery, email change) go to `/auth/confirm` with a `token_hash`. The page verifies only when the person presses a button (a POST via Server Action), so mail scanners that prefetch links cannot consume the token, and the link works on a different device than sign-up.
+- `next` redirects pass through `safeNextPath` (same-origin paths only).
+- Sign-up and reset responses never reveal whether an email has an account.
+- **Rate limiting** (`src/lib/rate-limit`): Supabase's own limits see only our server's IP, so Server Actions limit per client IP and per (hashed) email before calling Supabase. Upstash Redis when `UPSTASH_REDIS_REST_*` is set; in-memory fallback for local/tests; on Vercel the app refuses to run auth without Upstash (fails closed).
+- Google OAuth (F-5) is deferred until a Google Cloud OAuth client exists; leaked-password protection needs Supabase Pro. CAPTCHA on sign-up (Turnstile) if abuse appears. MFA (TOTP) planned for Phase 2.
 
 ## 6. Security checklist
 
-- **Secrets:** validated in `lib/env.ts`; only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` are public. Service-role, Stripe secret, webhook secret and AI keys are server-only (`import 'server-only'`) and stored in Vercel encrypted env vars, separate for preview and production. `.env*` is git-ignored; `.env.example` lists names only.
+- **Secrets:** validated in `lib/env.ts`; only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` are public. Service-role, Stripe secret, webhook secret and AI keys are server-only (`import 'server-only'`) and stored in Vercel encrypted env vars, separate for preview and production. `.env*` is git-ignored; `.env.example` lists names only.
 - **Input:** zod on every Server Action, route handler and webhook payload; size limits on bodies and JSON columns.
 - **Rate limiting:** Upstash sliding window on auth-adjacent routes, AI routes, checkout and search.
 - **Headers:** strict CSP with nonces, HSTS, `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, frame-ancestors none. The CSP is built per request in `src/proxy.ts` (`src/lib/security/csp.ts`). Cache Components / Partial Prerendering are **off**, because static shells cannot carry a per-request nonce; every page renders dynamically. Revisit if Next.js makes Cache Components mandatory (its docs say the next major release will).

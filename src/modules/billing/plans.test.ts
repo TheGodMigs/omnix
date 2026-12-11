@@ -1,40 +1,62 @@
-import { describeLimits, formatPrice, getPublicPlans } from './plans';
+import { describeLimits, formatPrice, planRowSchema } from './plans';
 
-describe('plan catalogue', () => {
-  it('lists Free, Plus and Pro at the approved prices', async () => {
-    const plans = await getPublicPlans();
-    expect(plans.map((p) => [p.id, formatPrice(p)])).toEqual([
-      ['free', '$0'],
-      ['plus', '$7.99'],
-      ['pro', '$19.99'],
-    ]);
+const row = (overrides: Record<string, unknown> = {}) => ({
+  id: 'pro',
+  name: 'Pro',
+  tagline: 'For founders.',
+  price_cents: 1999,
+  currency: 'usd',
+  limits: {
+    projects: null,
+    monthly_credits: 2000,
+    history_days: null,
+    favorites: null,
+    batch_files: 100,
+    exports: ['markdown', 'pdf', 'docx'],
+    support: 'priority-email',
+  },
+  ...overrides,
+});
+
+describe('planRowSchema', () => {
+  it('maps a database row to the app Plan shape', () => {
+    const plan = planRowSchema.parse(row());
+    expect(plan.priceCents).toBe(1999);
+    expect(plan.limits.monthlyCredits).toBe(2000);
+    expect(plan.limits.projects).toBeNull();
   });
 
-  it('never gives a cheaper plan more capacity than a pricier one', async () => {
-    const [free, plus, pro] = await getPublicPlans();
-    const cap = (n: number | null) => n ?? Number.POSITIVE_INFINITY;
-    for (const [lower, higher] of [
-      [free!, plus!],
-      [plus!, pro!],
-    ] as const) {
-      expect(higher.priceCents).toBeGreaterThan(lower.priceCents);
-      expect(cap(higher.limits.projects)).toBeGreaterThanOrEqual(cap(lower.limits.projects));
-      expect(higher.limits.monthlyCredits).toBeGreaterThan(lower.limits.monthlyCredits);
-      expect(higher.limits.batchFiles).toBeGreaterThanOrEqual(lower.limits.batchFiles);
-    }
+  it('rejects unknown plan ids and malformed limits', () => {
+    expect(() => planRowSchema.parse(row({ id: 'enterprise' }))).toThrow();
+    expect(() => planRowSchema.parse(row({ limits: { projects: -1 } }))).toThrow();
+  });
+});
+
+describe('formatPrice', () => {
+  it('drops cents for whole amounts', () => {
+    expect(formatPrice({ priceCents: 0, currency: 'usd' })).toBe('$0');
+    expect(formatPrice({ priceCents: 799, currency: 'usd' })).toBe('$7.99');
+    expect(formatPrice({ priceCents: 2000, currency: 'usd' })).toBe('$20');
   });
 });
 
 describe('describeLimits', () => {
-  it('renders unlimited, years and single-file values readably', async () => {
-    const [free, , pro] = await getPublicPlans();
-    const freeRows = Object.fromEntries(
-      describeLimits(free!.limits).map((r) => [r.label, r.value]),
+  it('renders unlimited, years and single-file values readably', () => {
+    const pro = Object.fromEntries(
+      describeLimits(planRowSchema.parse(row()).limits).map((r) => [r.label, r.value]),
     );
-    const proRows = Object.fromEntries(describeLimits(pro!.limits).map((r) => [r.label, r.value]));
+    expect(pro['Saved projects']).toBe('Unlimited');
+    expect(pro['Plan exports']).toBe('Markdown, PDF, DOCX');
+
+    const free = planRowSchema.parse(
+      row({
+        id: 'free',
+        price_cents: 0,
+        limits: { ...row().limits, projects: 3, history_days: 30, batch_files: 1 },
+      }),
+    );
+    const freeRows = Object.fromEntries(describeLimits(free.limits).map((r) => [r.label, r.value]));
     expect(freeRows['Batch processing']).toBe('Single file');
     expect(freeRows['Activity history']).toBe('30 days');
-    expect(proRows['Saved projects']).toBe('Unlimited');
-    expect(proRows['Plan exports']).toBe('Markdown, PDF, DOCX');
   });
 });

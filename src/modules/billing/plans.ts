@@ -1,10 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Plan catalogue. Until M2 introduces the `plans` table this module is the single
- * source of pricing and limits; in M2 it becomes the seed for that table and
- * getPublicPlans() reads from the database instead. Components never hard-code prices.
- * `null` means unlimited.
+ * Plan catalogue types and presentation helpers. Prices and limits live in the
+ * `plans` table (supabase/migrations) and are read by plans-repository.ts.
+ * Components never hard-code prices. `null` means unlimited.
  */
 export const PLAN_IDS = ['free', 'plus', 'pro'] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
@@ -31,60 +30,40 @@ export const planSchema = z.object({
 export type Plan = z.infer<typeof planSchema>;
 export type PlanLimits = z.infer<typeof planLimitsSchema>;
 
-const catalogue: Plan[] = [
-  {
-    id: 'free',
-    name: 'Free',
-    tagline: 'Everyday tools and a first business plan.',
-    priceCents: 0,
-    currency: 'usd',
+/** Shape of a row in public.plans (snake_case), mapped to the app's Plan type. */
+export const planRowSchema = z
+  .object({
+    id: z.enum(PLAN_IDS),
+    name: z.string().min(1),
+    tagline: z.string().min(1),
+    price_cents: z.number().int().nonnegative(),
+    currency: z.literal('usd'),
+    limits: z.object({
+      projects: z.number().int().positive().nullable(),
+      monthly_credits: z.number().int().nonnegative(),
+      history_days: z.number().int().positive().nullable(),
+      favorites: z.number().int().positive().nullable(),
+      batch_files: z.number().int().positive(),
+      exports: z.array(z.enum(['markdown', 'pdf', 'docx'])).min(1),
+      support: z.enum(['email', 'priority-email']),
+    }),
+  })
+  .transform((row): Plan => ({
+    id: row.id,
+    name: row.name,
+    tagline: row.tagline,
+    priceCents: row.price_cents,
+    currency: row.currency,
     limits: {
-      projects: 3,
-      monthlyCredits: 50,
-      historyDays: 30,
-      favorites: 20,
-      batchFiles: 1,
-      exports: ['markdown'],
-      support: 'email',
+      projects: row.limits.projects,
+      monthlyCredits: row.limits.monthly_credits,
+      historyDays: row.limits.history_days,
+      favorites: row.limits.favorites,
+      batchFiles: row.limits.batch_files,
+      exports: row.limits.exports,
+      support: row.limits.support,
     },
-  },
-  {
-    id: 'plus',
-    name: 'Plus',
-    tagline: 'More room for side projects and steady AI use.',
-    priceCents: 799,
-    currency: 'usd',
-    limits: {
-      projects: 25,
-      monthlyCredits: 600,
-      historyDays: 365,
-      favorites: null,
-      batchFiles: 20,
-      exports: ['markdown'],
-      support: 'email',
-    },
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    tagline: 'For founders running real work through OMNIX.',
-    priceCents: 1999,
-    currency: 'usd',
-    limits: {
-      projects: null,
-      monthlyCredits: 2000,
-      historyDays: null,
-      favorites: null,
-      batchFiles: 100,
-      exports: ['markdown', 'pdf', 'docx'],
-      support: 'priority-email',
-    },
-  },
-];
-
-export async function getPublicPlans(): Promise<Plan[]> {
-  return z.array(planSchema).parse(catalogue);
-}
+  }));
 
 export function formatPrice(plan: Pick<Plan, 'priceCents' | 'currency'>): string {
   return new Intl.NumberFormat('en-US', {

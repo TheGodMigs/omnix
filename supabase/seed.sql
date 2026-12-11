@@ -1,0 +1,1 @@
+-- Local development data only. Reference data (plans) lives in migrations.
