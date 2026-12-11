@@ -24,6 +24,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
   --color-transparent: transparent;
   --color-current: currentColor;
 

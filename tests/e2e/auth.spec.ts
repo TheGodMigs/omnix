@@ -1,32 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { PASSWORD, confirmEmail, signIn, signUp } from './accounts';
 import { getEmailLink, uniqueEmail } from './mailpit';
 
-const PASSWORD = 'omnix-test-pass-1';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function signUp(page: Page, email: string, name = '') {
-  await page.goto('/sign-up');
-  if (name) await page.getByLabel('Name (optional)').fill(name);
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/check-email\?kind=signup$/);
-}
-
-async function confirmEmail(page: Page, email: string) {
-  await page.goto(await getEmailLink(email, 'Confirm your OMNIX account'));
-  await page.getByRole('button', { name: 'Confirm email and continue' }).click();
-  await expect(page).toHaveURL(/\/app$/);
-}
-
-async function signIn(page: Page, email: string, password = PASSWORD, path = '/sign-in') {
-  await page.goto(path);
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-}
 
 test.describe('authentication', () => {
   test('signed-out visitors are sent to sign in, keeping their destination', async ({ page }) => {

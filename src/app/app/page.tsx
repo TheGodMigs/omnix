@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
+import { ButtonLink } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { Readout } from '@/components/ui/readout';
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
@@ -53,14 +54,17 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
         </dl>
       </section>
 
-      <section aria-labelledby="next-heading" className="flex flex-col gap-2">
-        <h2 id="next-heading" className="text-lg font-semibold">
-          What’s next
+      <section aria-labelledby="tools-heading" className="flex flex-col items-start gap-3">
+        <h2 id="tools-heading" className="text-lg font-semibold">
+          Tools
         </h2>
         <p className="max-w-[60ch] text-sm text-fg-muted">
-          Your account is ready. Tools, saved projects and the AI business planner will appear here
-          as each one is released.
+          PDF, image, invoice, QR and developer tools that run entirely on your device. Saved
+          projects and the AI business planner arrive in later releases.
         </p>
+        <ButtonLink href="/app/tools" variant="secondary" size="sm">
+          Open tools
+        </ButtonLink>
       </section>
     </div>
   );

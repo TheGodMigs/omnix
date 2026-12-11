@@ -18,7 +18,7 @@ OMNIX should feel like a precision instrument: calm graphite surfaces, hairline 
 
 Defined in OKLCH as CSS variables; Tailwind v4 maps them through `@theme`. Components use **semantic tokens only**, never raw values.
 
-Implementation: `src/styles/tokens.css` defines each colour once as `light-dark(<light>, <dark>)`; `color-scheme` (set by `data-theme`, or the OS when JavaScript is off) picks the value. Tailwind's default palette is removed, so only these utilities exist: `canvas` (--bg), `surface`, `raised` (--surface-raised), `line`, `line-strong`, `fg` (--text), `fg-muted`, `fg-faint`, `accent`, `accent-fg`, `accent-subtle`, `success`, `warning`, `danger`. Contrast is checked by `src/styles/tokens.test.ts`.
+Implementation: `src/styles/tokens.css` defines each colour once as `light-dark(<light>, <dark>)`; `color-scheme` (set by `data-theme`, or the OS when JavaScript is off) picks the value. Tailwind's default palette is removed, so only these utilities exist: `canvas` (--bg), `surface`, `raised` (--surface-raised), `line`, `line-strong`, `fg` (--text), `fg-muted`, `fg-faint`, `accent`, `accent-fg`, `accent-subtle`, `success`, `warning`, `danger`, plus `paper` and `paper-ink`, a fixed light surface used only for previews of printed or scanned output such as QR codes (it does not change with the theme). Contrast is checked by `src/styles/tokens.test.ts`.
 
 ### Neutrals — "Graphite" (cool, slightly blue)
 

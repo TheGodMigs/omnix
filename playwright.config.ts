@@ -19,7 +19,11 @@ export default defineConfig({
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
     // Auth flows create real (local) users; run them once, on desktop.
-    { name: 'mobile-chromium', use: { ...devices['Pixel 7'] }, testIgnore: /auth\.spec\.ts/ },
+    {
+      name: 'mobile-chromium',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: /(auth|tools-account)\.spec\.ts/,
+    },
   ],
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
