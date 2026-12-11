@@ -32,7 +32,7 @@ export default function CaseConverterTool() {
                 aria-label={CASES[name]}
                 className="min-w-0 flex-1 font-mono text-sm break-all text-fg"
               >
-                {value || <span className="text-fg-faint">—</span>}
+                {value || <span className="text-fg-muted">—</span>}
               </output>
               <CopyButton value={value} label="Copy" onCopied={reportUse} />
             </li>

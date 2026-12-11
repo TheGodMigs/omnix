@@ -52,5 +52,6 @@ export async function setToolFavorite(raw: {
     if (error) return { ok: false, error: 'Couldn’t remove the favorite. Try again.' };
   }
   revalidatePath('/app/tools');
+  revalidatePath('/app');
   return { ok: true, favorite };
 }

@@ -54,7 +54,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - Ship the Phase 1 tool set (PRODUCT §5.5), each with unit tests and an E2E smoke test.
 - `favorites` and `activity_events` tables + RLS; star/unstar; activity recorded on use.
 - **Exit:** every listed tool works offline after load; no network request carries file data (verified in E2E).
-- **Status (2026-12-11):** built on branch `m3-tools`: 11 local tools (merge PDF, split/reorder PDF, image compress/resize/convert incl. AVIF where the browser supports it, invoice → PDF, QR code, password generator, word counter, JSON formatter, contrast checker, case/slug converter, unit converter), public `/tools` pages and the workspace `/app/tools` with favorites and activity recording. 38 pgTAP, 187 unit and 72 E2E tests pass, including offline + no-upload checks for every file tool. Not yet built: the **passphrase** option (needs a vetted word list, e.g. the EFF list, added as a reviewed dependency or asset); activity viewing and retention are M4.
+- **Status (2026-12-11):** merged to `main` (PR #2): 11 local tools (merge PDF, split/reorder PDF, image compress/resize/convert incl. AVIF where the browser supports it, invoice → PDF, QR code, password generator, word counter, JSON formatter, contrast checker, case/slug converter, unit converter), public `/tools` pages and the workspace `/app/tools` with favorites and activity recording. 38 pgTAP, 187 unit and 72 E2E tests pass, including offline + no-upload checks for every file tool. Not yet built: the **passphrase** option (needs a vetted word list, e.g. the EFF list, added as a reviewed dependency or asset); activity viewing and retention are M4.
 
 ### M4 · Dashboard and universal search (~3 days)
 
@@ -62,6 +62,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - ⌘K palette over tools, routes, actions and projects (`search_user_content`).
 - Activity page with filter and clear.
 - **Exit:** keyboard-only walkthrough passes; search p95 < 150 ms locally.
+- **Status (2026-12-11):** built on branch `m4-dashboard-search`: dashboard (favorite tools, recent activity, plan meter, empty states), `/app/activity` with tool and period filters, "show older" paging and clear-all with confirmation, history retention by plan (enforced in the read policy and purged nightly by `pg_cron`), and the ⌘K / Ctrl+K palette over tools, pages and actions. 47 pgTAP, 205 unit and 78 E2E tests pass, including a keyboard-only walkthrough; search p95 is well under 150 ms on an index 50× today's size. **Moved to M5:** recent projects on the dashboard and project search (`search_user_content`), since the `projects` table arrives in M5.
 
 ### M5 · Persistent projects (~3 days)
 
