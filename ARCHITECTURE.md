@@ -1,0 +1,353 @@
+# OMNIX — Architecture
+
+> Status: **Draft for founder approval** · Last updated 2026-12-11
+
+## 1. Overview
+
+```
+ Browser ─────────────────────────────────────────────────────────────┐
+  • Next.js React UI (RSC + client islands)                           │
+  • Local tool engines (pdf-lib, canvas, WebCodecs, Web Workers)      │  files never leave
+  • Supabase JS (anon key) → RLS-protected reads/writes               │  the device
+ ─────────────┬───────────────────────────────────────────────────────┘
+              │ HTTPS (cookies: Supabase session)
+ Vercel ──────▼───────────────────────────────────────────────────────┐
+  Next.js App Router                                                  │
+  • proxy/middleware: session refresh, auth gate for /app/**          │
+  • Server Components & Server Actions (validated with zod)           │
+  • Route handlers: /api/ai/*, /api/stripe/webhook, /api/billing/*    │
+  • server-only modules: entitlements, ai, stripe, supabase-admin     │
+ ─────┬───────────────────┬─────────────────────┬─────────────────────┘
+      │                   │                     │
+ Supabase              Stripe               AI providers
+  • Auth                • Checkout           • Anthropic (default, F-4)
+  • Postgres + RLS      • Customer Portal    • OpenAI / others via adapter
+  • Storage (avatars,   • Webhooks ─────────► /api/stripe/webhook
+    explicit exports)   • Stripe Tax (F-8)
+ Upstash Redis (rate limiting) · Resend (transactional email) · Sentry (errors)
+```
+
+### Key decisions
+| Decision | Choice | Why |
+|---|---|---|
+| Repo shape | Single Next.js app, modular folders; split into a monorepo only when a second deployable appears | Less tooling overhead at this stage |
+| Rendering | App Router, Server Components by default, client components only where interactive | Smaller bundles, secrets stay on the server |
+| Data access | Supabase JS with the **user's session** for nearly everything (RLS enforced); service-role client only in webhook, metering and account deletion code | Least privilege |
+| Mutations | Server Actions for forms; Route Handlers for streaming AI, webhooks and anything called by third parties | Built-in origin checks; streaming support |
+| Validation | `zod` schemas shared between client and server; server always re-validates | One source of truth |
+| UI primitives | Radix UI primitives (copied in via shadcn CLI) restyled to the OMNIX design system | Accessible behaviour without a generic look |
+| Package manager | pnpm | Fast, strict |
+| Language | TypeScript `strict`, `noUncheckedIndexedAccess` | Correctness |
+
+## 2. Directory structure
+
+```
+omnix/
+├─ src/
+│  ├─ app/
+│  │  ├─ (marketing)/          # landing, pricing, legal, public tool pages
+│  │  ├─ (auth)/               # sign-in, sign-up, reset, callback
+│  │  ├─ app/                  # authenticated product shell
+│  │  │  ├─ dashboard/
+│  │  │  ├─ tools/[slug]/
+│  │  │  ├─ projects/[id]/
+│  │  │  ├─ planner/[projectId]/
+│  │  │  ├─ activity/
+│  │  │  └─ settings/{profile,security,billing,data}/
+│  │  └─ api/{ai,stripe,billing,health}/
+│  ├─ modules/                 # domain modules — each owns its UI, server code, schemas, tests
+│  │  ├─ tools/                # registry.ts, engines/, components/
+│  │  ├─ projects/
+│  │  ├─ planner/
+│  │  ├─ search/
+│  │  ├─ activity/
+│  │  ├─ favorites/
+│  │  ├─ billing/
+│  │  └─ account/
+│  ├─ lib/
+│  │  ├─ supabase/{server,browser,admin}.ts   # admin.ts imports 'server-only'
+│  │  ├─ entitlements/         # getEntitlements, requireEntitlement, consumeCredits
+│  │  ├─ ai/                   # provider interface + adapters, prompt registry
+│  │  ├─ stripe/
+│  │  ├─ rate-limit/
+│  │  ├─ env.ts                # zod-validated env, split server/client
+│  │  └─ errors.ts
+│  ├─ components/ui/           # design-system primitives
+│  └─ styles/tokens.css        # design tokens (Tailwind v4 @theme)
+├─ supabase/
+│  ├─ migrations/              # SQL, append-only
+│  ├─ tests/                   # pgTAP RLS tests
+│  └─ seed.sql                 # plans + local test data
+├─ tests/e2e/                  # Playwright
+└─ docs: PRODUCT.md ARCHITECTURE.md ROADMAP.md DESIGN_SYSTEM.md CLAUDE.md
+```
+
+A module may import from `lib/` and `components/`, never from another module's internals. Cross-module use goes through the module's `index.ts`.
+
+## 3. Module design
+
+### 3.1 Tool registry (OMNIX Tools)
+Tools are defined in code, not in the database, so they are versioned and type-checked:
+
+```ts
+type ToolDefinition = {
+  slug: string;                       // 'pdf-merge'
+  name: string; description: string; keywords: string[];
+  category: 'documents' | 'images' | 'business' | 'developer' | 'text' | 'security';
+  processing: 'local' | 'server' | 'ai';   // shown to users as a privacy badge
+  minPlan: PlanId;                         // checked on the server for server/ai tools
+  limits?: Partial<Record<PlanId, { batchFiles?: number }>>;
+  load: () => Promise<{ default: React.ComponentType }>;   // code-split
+};
+```
+Heavy engines (PDF, image) run in Web Workers so the UI stays responsive. Batch limits for local tools are enforced in the UI only, since they cost us nothing and cannot be enforced against a determined user anyway. Anything that costs money (AI, storage) is enforced on the server.
+
+### 3.2 Entitlements (server-side)
+```ts
+getEntitlements(userId): Promise<{ plan: PlanId; status; limits: PlanLimits; creditsRemaining: number; periodEnd }>
+requireEntitlement(userId, feature): throws EntitlementError
+consumeCredits(userId, amount, ref): atomic, via Postgres function
+```
+- Source of truth is the `subscriptions` row written only by the Stripe webhook, joined to `plans.limits`.
+- Plan is `free` unless status ∈ {`active`, `trialing`} (or `past_due` inside the grace window, F-9).
+- Every Server Action or route that creates a project, calls AI or exports a Pro format calls `requireEntitlement` first. UI gating is cosmetic only.
+
+### 3.3 AI layer (OMNIX AI)
+```ts
+interface AIProvider {
+  id: 'anthropic' | 'openai' | string;
+  stream(req: { model: string; system: string; messages: Msg[]; maxTokens: number; schema?: ZodSchema }):
+    AsyncIterable<{ type: 'text'; text: string } | { type: 'usage'; input: number; output: number }>;
+}
+```
+- Adapters in `lib/ai/providers/*`; chosen per feature via config (`AI_FEATURE_ROUTING`), so a model can be swapped without code changes.
+- Prompts are versioned files in `modules/planner/prompts/` with tests asserting their structure.
+- Request flow: auth → zod validate → rate limit → `requireEntitlement` → **reserve** estimated credits → stream → **settle** actual usage in `ai_usage` → release the unused reservation. A failed call refunds the reservation.
+- Hard per-request `maxTokens`; per-user daily ceiling as abuse protection on top of monthly allowance.
+- User input is wrapped as data in prompts; model output is rendered as sanitized Markdown (no raw HTML).
+- Provider API keys exist only in server env vars; zero-retention / no-training settings enabled where the provider offers them.
+
+### 3.4 Billing
+- `POST /api/billing/checkout` → creates or reuses a Stripe Customer (metadata `user_id`), creates a Checkout Session for the plan's `stripe_price_id`.
+- `POST /api/billing/portal` → Customer Portal session.
+- `POST /api/stripe/webhook` → verify signature → insert into `stripe_events` (idempotency; duplicate ids are ignored) → handle `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed` → upsert `subscriptions` with the service-role client. The handler always re-fetches the subscription from Stripe instead of trusting event ordering.
+- Credits reset each billing period (paid) or calendar month (free) via the period boundary stored on `subscriptions`; no cron required in Phase 1.
+
+### 3.5 Universal search
+- Client: in-memory index of the tool registry + static routes (Fuse-style fuzzy match, no network).
+- Server: `search_user_content(q text)` SQL function (`security invoker`, so RLS applies) over a generated `tsvector` on projects. Results are merged and ranked client-side.
+
+## 4. Database schema (Phase 1)
+
+All tables live in `public`, have RLS **enabled and forced**, and use `uuid` keys with `timestamptz` timestamps. `(select auth.uid())` is used in policies for planner caching.
+
+```sql
+-- Plans: configurable pricing & limits. Public read, write via service role / dashboard only.
+create table plans (
+  id text primary key check (id in ('free','plus','pro')),   -- extendable
+  name text not null,
+  price_cents int not null check (price_cents >= 0),
+  currency text not null default 'usd',
+  stripe_price_id text unique,                -- null for free
+  limits jsonb not null,                      -- {projects, monthly_credits, history_days, favorites, batch_files, exports[]}
+  sort_order int not null default 0,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  display_name text check (char_length(display_name) <= 80),
+  avatar_path text,
+  theme text not null default 'system' check (theme in ('system','light','dark')),
+  onboarding jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- trigger: on auth.users insert → insert profiles row
+
+create table billing_customers (
+  user_id uuid primary key references auth.users on delete cascade,
+  stripe_customer_id text not null unique
+);
+
+create table subscriptions (
+  id text primary key,                        -- Stripe subscription id
+  user_id uuid not null references auth.users on delete cascade,
+  plan_id text not null references plans,
+  status text not null,                       -- mirrors Stripe status
+  current_period_start timestamptz not null,
+  current_period_end timestamptz not null,
+  cancel_at_period_end boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+create index on subscriptions (user_id);
+
+create table stripe_events (
+  id text primary key, type text not null, received_at timestamptz not null default now()
+);
+
+create table projects (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users on delete cascade,
+  workspace_id uuid,                          -- reserved for OMNIX Workspace (teams), null in Phase 1
+  type text not null check (type in ('business_plan','invoice')),
+  title text not null check (char_length(title) between 1 and 200),
+  data jsonb not null default '{}',           -- validated by zod per type + schema_version
+  schema_version int not null default 1,
+  search tsvector generated always as (to_tsvector('simple', coalesce(title,''))) stored,
+  archived_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint data_size check (pg_column_size(data) < 1048576)
+);
+create index on projects (owner_id, updated_at desc);
+create index on projects using gin (search);
+
+create table plan_sections (                  -- AI planner sections, one row per section
+  project_id uuid not null references projects on delete cascade,
+  section_key text not null,
+  content text not null default '',
+  locked boolean not null default false,
+  generated_by text,                          -- 'ai:<provider>/<model>@<prompt_version>' or 'user'
+  updated_at timestamptz not null default now(),
+  primary key (project_id, section_key)
+);
+
+create table favorites (
+  user_id uuid not null references auth.users on delete cascade,
+  item_type text not null check (item_type in ('tool','project')),
+  item_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, item_type, item_id)
+);
+
+create table activity_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  kind text not null,                         -- 'tool.used','project.created','planner.section_generated',…
+  subject_type text, subject_id text,
+  meta jsonb not null default '{}' check (pg_column_size(meta) < 4096),
+  created_at timestamptz not null default now()
+);
+create index on activity_events (user_id, created_at desc);
+
+create table credit_ledger (                  -- foundation for OMX Credits
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  delta int not null,                         -- +grant / -spend / +refund
+  reason text not null check (reason in ('monthly_grant','ai_reserve','ai_settle','ai_refund','purchase','adjustment')),
+  ref text,                                   -- ai_usage id, stripe id, …
+  period_start timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index on credit_ledger (user_id, period_start);
+
+create table ai_usage (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  feature text not null, provider text not null, model text not null,
+  input_tokens int, output_tokens int, cost_microusd bigint, credits int,
+  status text not null check (status in ('reserved','succeeded','failed')),
+  created_at timestamptz not null default now()
+);
+```
+
+### RLS policy summary
+| Table | select | insert | update | delete |
+|---|---|---|---|---|
+| plans | everyone (active rows) | — | — | — |
+| profiles | own | via trigger | own (limited columns) | via auth cascade |
+| billing_customers, subscriptions, stripe_events | own (stripe_events: none) | service role | service role | service role |
+| projects | `owner_id = auth.uid()` | own + plan limit check (`can_create_project()` function) | own | own |
+| plan_sections | via owning project | via owning project | via owning project, `locked` respected by server | via owning project |
+| favorites | own | own + limit check | — | own |
+| activity_events | own | own (kind allow-list via check) | — | own (clear history) |
+| credit_ledger, ai_usage | own | service role (security-definer functions) | — | — |
+
+Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc. Atomic credit spending uses a `security definer` function with `for update` locking on a per-user row and a fixed `search_path`. Every policy has a pgTAP test proving user A cannot read or write user B's rows.
+
+### Future-proofing (not built in Phase 1)
+`workspaces`, `workspace_members(role)` → projects RLS extends to `workspace_id in (my workspaces)`. `credit_purchases` → `credit_ledger.reason='purchase'`. `launches`, `marketplace_listings`, `orders`, `payouts` (Stripe Connect) as separate modules with their own schemas.
+
+## 5. Authentication
+- Supabase Auth via `@supabase/ssr` with HTTP-only cookies.
+- Server code uses `supabase.auth.getUser()` (validated against Supabase), never an unverified session from cookies, for authorization decisions.
+- `proxy.ts` (Next.js middleware) refreshes sessions and redirects unauthenticated `/app/**` requests.
+- Email verification required before AI or billing use. Leaked-password protection and minimum length 10 on. CAPTCHA on sign-up (Supabase supports Turnstile) if abuse appears. MFA (TOTP) planned for Phase 2.
+
+## 6. Security checklist
+- **Secrets:** validated in `lib/env.ts`; only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` are public. Service-role, Stripe secret, webhook secret and AI keys are server-only (`import 'server-only'`) and stored in Vercel encrypted env vars, separate for preview and production. `.env*` is git-ignored; `.env.example` lists names only.
+- **Input:** zod on every Server Action, route handler and webhook payload; size limits on bodies and JSON columns.
+- **Rate limiting:** Upstash sliding window on auth-adjacent routes, AI routes, checkout and search.
+- **Headers:** strict CSP with nonces, HSTS, `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, frame-ancestors none.
+- **Output:** no `dangerouslySetInnerHTML` except through a sanitizer for rendered Markdown.
+- **Dependencies:** Renovate/Dependabot, `pnpm audit` in CI, lockfile committed.
+- **Logging:** Sentry with PII scrubbing; never log tokens, prompts or file names.
+- **Account deletion:** cancel Stripe subscription → delete storage objects → delete auth user (cascades rows) → keep only legally required invoice data at Stripe.
+- **Backups:** Supabase daily backups (Pro); point-in-time recovery once revenue justifies it.
+
+## 7. Privacy model
+- Local tools: files are processed in memory in the browser; the activity log stores only the tool slug and a count, never names or content.
+- Saved data is limited to what the user explicitly saves (projects, plans, profile).
+- AI: business-plan inputs are sent to the selected provider; this is disclosed at the point of use and in the privacy policy.
+- Analytics: cookieless, aggregate (F-11). No ad trackers.
+
+## 8. Credits and AI cost control
+- 1 credit = $0.001 of provider cost at list price (configurable `CREDIT_USD_VALUE`). Actual token usage × per-model price table (in config) → credits.
+- Allowances (PRODUCT §6) translate to **maximum AI spend per user per month**: Free $0.05, Plus $0.60, Pro $2.00 at the proposed values. That keeps worst-case AI cost at ≈ 7.5% (Plus) and ≈ 10% (Pro) of the price. Founder may raise allowances (F-3).
+- Per-model price tables must be verified against the provider's current pricing page at implementation time; they are config, not code.
+
+## 9. Testing strategy
+| Layer | Tool | Covers |
+|---|---|---|
+| Unit | Vitest | tool engines, zod schemas, entitlement logic, credit math, prompt builders |
+| Component | Vitest + Testing Library + axe | accessibility of UI primitives and tools |
+| Database | pgTAP via `supabase test db` | every RLS policy, limit functions, credit functions |
+| Integration | Vitest against local Supabase + Stripe CLI fixtures | webhook handling, checkout, AI route with a fake provider adapter (test-only, never reachable in production) |
+| E2E | Playwright (Chromium, WebKit, mobile viewport) | sign-up → tool → project → planner → upgrade (Stripe test mode) |
+| CI | GitHub Actions | typecheck, lint, unit, db tests, e2e on preview deploys |
+
+## 10. Dependencies (planned)
+`next`, `react`, `typescript`, `tailwindcss` v4, `@supabase/supabase-js`, `@supabase/ssr`, `stripe`, `zod`, `@radix-ui/*` (via shadcn), `lucide-react`, `next-themes`, `cmdk`, `pdf-lib`, `qrcode`, `@upstash/ratelimit`, `@upstash/redis`, `@anthropic-ai/sdk`, `openai` (adapter, optional), `react-markdown` + `rehype-sanitize`, `docx` (Pro export), `@sentry/nextjs`, `resend`.
+Dev: `vitest`, `@testing-library/react`, `@axe-core/playwright`, `playwright`, `eslint`, `prettier`, `supabase` CLI, Stripe CLI.
+Exact versions are pinned at scaffold time to the latest stable releases.
+
+## 11. Environments
+| Env | Supabase | Stripe | Vercel |
+|---|---|---|---|
+| Local | Supabase CLI (Docker) | Test mode + Stripe CLI forwarding | `pnpm dev` |
+| Preview | Separate "staging" project | Test mode | Preview deployments per PR |
+| Production | Production project | Live mode | Production |
+
+## 11a. Local machine prerequisites (not yet installed on this computer)
+Node.js LTS, pnpm (via Corepack), Git, Docker Desktop (for local Supabase), Supabase CLI, Stripe CLI.
+
+## 12. Estimated operating costs
+List prices as known at time of writing; **verify each before committing**. USD/month.
+
+| Item | Pre-launch / beta | Launch (≤ 2k users) | Growth (≈ 10k users) |
+|---|---|---|---|
+| Vercel (Pro required for commercial use) | 20 | 20 | 20–150 (usage) |
+| Supabase (Pro; free tier pauses idle projects and lacks backups) | 0–25 | 25 | 25 + compute add-ons ≈ 60–150 |
+| Supabase staging project | 0 (free tier) | 0–10 | 10 |
+| Upstash Redis | 0 | 0–10 | 10–30 |
+| Resend (transactional email) | 0 | 0–20 | 20 |
+| Sentry | 0 | 0–26 | 26 |
+| Domain + DNS | ~2 | ~2 | ~2 |
+| Google Workspace / support inbox (optional) | 7 | 7 | 14+ |
+| **Fixed subtotal** | **≈ $30–55** | **≈ $55–120** | **≈ $180–400** |
+| AI provider | dev usage ≈ 10–30 | ≤ allowance caps (§8) | ≤ allowance caps |
+| Stripe processing | — | 2.9% + $0.30 per charge, + 0.7% Billing | same |
+| Stripe Tax (if enabled, F-8) | — | 0.5% of taxed transactions | same |
+
+**Unit economics at proposed limits (worst case: user exhausts AI allowance):**
+
+| | Plus $7.99 | Pro $19.99 |
+|---|---|---|
+| Stripe (2.9% + $0.30 + 0.7%) | −$0.59 | −$1.02 |
+| Stripe Tax (0.5%) | −$0.04 | −$0.10 |
+| AI at full allowance | −$0.60 | −$2.00 |
+| **Contribution before fixed costs** | **≈ $6.76** | **≈ $16.87** |
+
+Break-even on a ~$120/month launch stack ≈ 18 Plus or 8 Pro subscribers. Legal setup (ToS / privacy policy review, entity formation) is a one-time cost outside this table.
