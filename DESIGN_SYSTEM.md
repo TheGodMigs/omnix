@@ -22,16 +22,16 @@ Implementation: `src/styles/tokens.css` defines each colour once as `light-dark(
 
 ### Neutrals — "Graphite" (cool, slightly blue)
 
-| Token               | Dark                     | Light                                            |
-| ------------------- | ------------------------ | ------------------------------------------------ |
-| `--bg`              | `oklch(0.16 0.006 260)`  | `oklch(0.985 0.002 260)`                         |
-| `--surface`         | `oklch(0.195 0.007 260)` | `oklch(1 0 0)`                                   |
-| `--surface-raised`  | `oklch(0.23 0.008 260)`  | `oklch(0.97 0.003 260)`                          |
-| `--line` (hairline) | `oklch(0.30 0.008 260)`  | `oklch(0.90 0.004 260)`                          |
-| `--line-strong`     | `oklch(0.40 0.01 260)`   | `oklch(0.80 0.006 260)`                          |
-| `--text`            | `oklch(0.95 0.004 260)`  | `oklch(0.20 0.01 260)`                           |
-| `--text-muted`      | `oklch(0.72 0.01 260)`   | `oklch(0.45 0.012 260)`                          |
-| `--text-faint`      | `oklch(0.56 0.01 260)`   | `oklch(0.58 0.01 260)` (non-essential text only) |
+| Token               | Dark                     | Light                                                                                                             |
+| ------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `--bg`              | `oklch(0.16 0.006 260)`  | `oklch(0.985 0.002 260)`                                                                                          |
+| `--surface`         | `oklch(0.195 0.007 260)` | `oklch(1 0 0)`                                                                                                    |
+| `--surface-raised`  | `oklch(0.23 0.008 260)`  | `oklch(0.97 0.003 260)`                                                                                           |
+| `--line` (hairline) | `oklch(0.30 0.008 260)`  | `oklch(0.90 0.004 260)`                                                                                           |
+| `--line-strong`     | `oklch(0.40 0.01 260)`   | `oklch(0.80 0.006 260)`                                                                                           |
+| `--text`            | `oklch(0.95 0.004 260)`  | `oklch(0.20 0.01 260)`                                                                                            |
+| `--text-muted`      | `oklch(0.72 0.01 260)`   | `oklch(0.45 0.012 260)`                                                                                           |
+| `--text-faint`      | `oklch(0.56 0.01 260)`   | `oklch(0.58 0.01 260)` (placeholders only: below 4.5:1 on surfaces, so never for readable text, even small hints) |
 
 ### Signal — "Ion" (the single accent)
 

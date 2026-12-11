@@ -33,3 +33,6 @@ Thumbs.db
 
 # local tooling
 .claude/
+
+# Vercel CLI link (vercel link)
+.vercel

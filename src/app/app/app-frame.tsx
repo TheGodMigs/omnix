@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, Wrench } from 'lucide-react';
+import { History, LayoutDashboard, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import type { NavItem } from '@/components/shell/nav';
@@ -9,6 +9,7 @@ import type { NavItem } from '@/components/shell/nav';
 const NAV: readonly NavItem[] = [
   { href: '/app', label: 'Dashboard', icon: LayoutDashboard, exact: true },
   { href: '/app/tools', label: 'Tools', icon: Wrench },
+  { href: '/app/activity', label: 'Activity', icon: History },
 ];
 
 export function AppFrame({ topBar, children }: { topBar: ReactNode; children: ReactNode }) {

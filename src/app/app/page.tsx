@@ -1,10 +1,18 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { Readout } from '@/components/ui/readout';
+import { UsageMeter } from '@/components/ui/usage-meter';
+import { getPlanFor } from '@/lib/entitlements';
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
+import { ActivityList } from '@/modules/activity';
+import { listActivity } from '@/modules/activity/server';
+import { FavoriteButton } from '@/modules/favorites';
+import { getFavoriteToolSlugs } from '@/modules/favorites/server';
+import { appToolHref, getTool, ToolCard, type ToolDefinition } from '@/modules/tools';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
@@ -15,17 +23,19 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
   if (!user) redirect('/sign-in?next=/app');
 
   const supabase = await createSupabaseServerClient();
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('display_name, created_at')
-    .eq('id', user.id)
-    .single();
+  const [{ data: profile }, plan, favoriteSlugs, recent] = await Promise.all([
+    supabase.from('profiles').select('display_name, created_at').eq('id', user.id).single(),
+    getPlanFor(user.id),
+    getFavoriteToolSlugs(),
+    listActivity({ range: 'all', tool: undefined, before: undefined }, 6),
+  ]);
 
   const { notice } = await searchParams;
   const name = profile?.display_name;
+  const favorites = favoriteSlugs.map(getTool).filter((t): t is ToolDefinition => Boolean(t));
 
   return (
-    <div className="container-page flex flex-col gap-8 py-10">
+    <div className="container-page flex flex-col gap-10 py-10">
       {notice === 'password-updated' ? (
         <FormMessage tone="success">Your password has been updated.</FormMessage>
       ) : null}
@@ -34,16 +44,93 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
         <h1 className="text-3xl font-semibold">{name ? `Welcome, ${name}` : 'Welcome to OMNIX'}</h1>
       </header>
 
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <section aria-labelledby="favorites-heading" className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="favorites-heading" className="text-lg font-semibold">
+              Favorite tools
+            </h2>
+            <Link href="/app/tools" className="rounded-sm text-sm text-fg-muted hover:text-fg">
+              All tools
+            </Link>
+          </div>
+          {favorites.length > 0 ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {favorites.slice(0, 6).map((tool) => (
+                <ToolCard
+                  key={tool.slug}
+                  tool={tool}
+                  href={appToolHref(tool)}
+                  action={<FavoriteButton slug={tool.slug} name={tool.name} initial compact />}
+                />
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong p-6">
+              <p className="text-sm text-fg-muted">
+                Star the tools you use most and they’ll appear here.
+              </p>
+              <ButtonLink href="/app/tools" variant="secondary" size="sm">
+                Browse tools
+              </ButtonLink>
+            </div>
+          )}
+        </section>
+
+        <section
+          aria-labelledby="plan-heading"
+          className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-5"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="plan-heading" className="text-lg font-semibold">
+              Your plan
+            </h2>
+            <Badge tone="accent">{plan.name}</Badge>
+          </div>
+          <UsageMeter label="Favorites" used={favoriteSlugs.length} limit={plan.limits.favorites} />
+          <dl className="grid grid-cols-2 gap-4">
+            <Readout
+              label="History kept"
+              value={
+                plan.limits.historyDays === null ? 'Forever' : `${plan.limits.historyDays} days`
+              }
+            />
+            <Readout label="Files per batch" value={plan.limits.batchFiles} />
+          </dl>
+          <ButtonLink href="/pricing" variant="ghost" size="sm" className="self-start px-0">
+            Compare plans
+          </ButtonLink>
+        </section>
+      </div>
+
+      <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="activity-heading" className="text-lg font-semibold">
+            Recent activity
+          </h2>
+          {recent.items.length > 0 ? (
+            <Link href="/app/activity" className="rounded-sm text-sm text-fg-muted hover:text-fg">
+              View all
+            </Link>
+          ) : null}
+        </div>
+        {recent.items.length > 0 ? (
+          <ActivityList
+            headingLevel={3}
+            items={recent.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() }))}
+          />
+        ) : (
+          <p className="text-sm text-fg-muted">Nothing yet. Tools you use will show up here.</p>
+        )}
+      </section>
+
       <section
         aria-labelledby="account-heading"
-        className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6"
+        className="flex flex-col gap-4 border-t border-line pt-8"
       >
-        <div className="flex items-center justify-between gap-4">
-          <h2 id="account-heading" className="text-lg font-semibold">
-            Your account
-          </h2>
-          <Badge tone="accent">Free plan</Badge>
-        </div>
+        <h2 id="account-heading" className="text-lg font-semibold">
+          Your account
+        </h2>
         <dl className="grid gap-4 sm:grid-cols-3">
           <Readout label="Email" value={user.email ?? '—'} />
           <Readout label="Email confirmed" value={user.email_confirmed_at ? 'Yes' : 'No'} />
@@ -52,19 +139,9 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
             value={profile ? dateFormat.format(new Date(profile.created_at)) : '—'}
           />
         </dl>
-      </section>
-
-      <section aria-labelledby="tools-heading" className="flex flex-col items-start gap-3">
-        <h2 id="tools-heading" className="text-lg font-semibold">
-          Tools
-        </h2>
         <p className="max-w-[60ch] text-sm text-fg-muted">
-          PDF, image, invoice, QR and developer tools that run entirely on your device. Saved
-          projects and the AI business planner arrive in later releases.
+          Saved projects and the AI business planner arrive in later releases.
         </p>
-        <ButtonLink href="/app/tools" variant="secondary" size="sm">
-          Open tools
-        </ButtonLink>
       </section>
     </div>
   );

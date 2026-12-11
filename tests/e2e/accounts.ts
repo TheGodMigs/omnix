@@ -4,7 +4,19 @@ import { getEmailLink } from './mailpit';
 
 export const PASSWORD = 'omnix-test-pass-1';
 
+/**
+ * Each test signs up as its own client. The app rate-limits sign-ups per IP (10/hour),
+ * which the whole suite would exceed from one address. Addresses come from TEST-NET-3
+ * (203.0.113.0/24, reserved for documentation). Deployed on Vercel, the platform sets
+ * x-forwarded-for itself, so clients cannot choose it there.
+ */
+async function actAsNewClient(page: Page) {
+  const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`;
+  await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': ip });
+}
+
 export async function signUp(page: Page, email: string, name = '') {
+  await actAsNewClient(page);
   await page.goto('/sign-up');
   if (name) await page.getByLabel('Name (optional)').fill(name);
   await page.getByLabel('Email').fill(email);

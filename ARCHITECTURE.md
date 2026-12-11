@@ -156,6 +156,7 @@ interface AIProvider {
 
 - Client: in-memory index of the tool registry + static routes (Fuse-style fuzzy match, no network).
 - Server: `search_user_content(q text)` SQL function (`security invoker`, so RLS applies) over a generated `tsvector` on projects. Results are merged and ranked client-side.
+- **As built (M4):** `src/modules/search` — `search.ts` scores tokens (title prefix > word start > substring > keyword > compact fuzzy match from a word start; every token must match), no dependency. `command-palette.tsx` is a native `<dialog>` with the ARIA combobox/listbox pattern, opened by ⌘K / Ctrl+K or the top-bar button; it lists tools, pages and actions (theme, sign out). `search_user_content` arrives with projects in M5.
 
 ## 4. Database schema (Phase 1)
 
@@ -253,7 +254,7 @@ create table activity_events (
 create index on activity_events (user_id, created_at desc);
 ```
 
-As built in M3 (`20261211000200_favorites_and_activity.sql`), the checks are narrower and widen as features ship: `favorites.item_type` allows only `'tool'` and `activity_events.kind` only `'tool.used'`; ids must be slugs; `user_id` defaults to `auth.uid()`; users cannot set `activity_events.created_at` (column grants) or edit events. The favorites plan limit is enforced by a `before insert` trigger using `plan_limit()` and `user_plan_id()` (the latter returns `'free'` until M6 replaces it). History retention by plan (`history_days`) is applied in M4.
+As built in M3 (`20261211000200_favorites_and_activity.sql`), the checks are narrower and widen as features ship: `favorites.item_type` allows only `'tool'` and `activity_events.kind` only `'tool.used'`; ids must be slugs; `user_id` defaults to `auth.uid()`; users cannot set `activity_events.created_at` (column grants) or edit events. The favorites plan limit is enforced by a `before insert` trigger using `plan_limit()` and `user_plan_id()` (the latter returns `'free'` until M6 replaces it). History retention by plan (`history_days`) is enforced since M4 (`20261211000300_activity_retention.sql`): the select policy hides events older than `history_cutoff(uid)`, and `purge_expired_activity()` (security definer, not callable by clients) deletes them nightly via `pg_cron` at 03:17 UTC. The `pg_cron` extension must be enabled on hosted projects (Supabase allows it).
 
 ```sql
 
