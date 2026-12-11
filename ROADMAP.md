@@ -46,6 +46,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - Sign up / sign in / sign out / verify email / reset password; optional magic link and Google OAuth (F-5).
 - Route protection in `proxy.ts`; rate limiting on auth routes.
 - **Exit:** E2E: new user signs up, verifies, lands on an empty dashboard; RLS tests pass.
+- **Status (2026-12-11):** built on branch `m2-auth`: email + password with confirmation, sign-in, sign-out, password reset, protected routes, rate limiting, profiles and DB-driven plans. 21 pgTAP, 97 unit and 31 E2E tests pass. Google OAuth deferred until the founder creates a Google Cloud OAuth client; magic link not built (not in the approved F-5 default).
 
 ### M3 · Tools framework and first utilities (~5 days)
 

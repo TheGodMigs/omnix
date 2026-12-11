@@ -90,11 +90,11 @@ export default async function HomePage() {
               private, unified platform for entrepreneurs, creators and builders.
             </p>
             <div className="flex flex-wrap gap-3">
-              <ButtonLink href="/#first-release" size="lg">
-                See the first release
+              <ButtonLink href="/sign-up" size="lg">
+                Create a free account
               </ButtonLink>
-              <ButtonLink href="/pricing" variant="secondary" size="lg">
-                View pricing
+              <ButtonLink href="/#first-release" variant="secondary" size="lg">
+                See the first release
               </ButtonLink>
             </div>
           </div>

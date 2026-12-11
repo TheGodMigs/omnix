@@ -13,11 +13,12 @@ pnpm dev                 # local app
 pnpm typecheck           # tsc --noEmit
 pnpm lint                # eslint
 pnpm test                # vitest
-pnpm test:e2e            # playwright (builds and serves production on :3100)
+pnpm test:e2e            # playwright (builds and serves production on :3100; needs db:start)
 pnpm check               # typecheck + lint + format + unit tests
-supabase start           # local Postgres/Auth (Docker)
-supabase db reset        # apply migrations + seed
-supabase test db         # pgTAP RLS tests
+pnpm db:start            # local Supabase (Docker): Postgres, Auth, Mailpit on :54324
+pnpm env:local           # write .env.local from the running local stack
+pnpm db:reset            # re-apply migrations + seed
+pnpm db:test             # pgTAP RLS tests
 stripe listen --forward-to localhost:3000/api/stripe/webhook
 ```
 
@@ -26,7 +27,7 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 1. **No simulated functionality.** Never ship mocked data, fake AI output, fake stats or buttons that do nothing in production code paths. Test doubles live only in test files and the test-only AI adapter, which must be impossible to select in production.
 2. **RLS on every table.** Every migration that adds a table enables RLS, adds policies, and adds pgTAP tests proving another user cannot read or write the rows.
 3. **Entitlements are server-side.** Any action that costs money or is plan-limited calls `requireEntitlement` / `consumeCredits` on the server. Client gating is cosmetic.
-4. **Secrets stay on the server.** Only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` may be public. Files touching service-role, Stripe secret or AI keys start with `import 'server-only'`. Never commit `.env*` (except `.env.example` with names only).
+4. **Secrets stay on the server.** Only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` may be public. Files touching service-role, Stripe secret or AI keys start with `import 'server-only'`. Never commit `.env*` (except `.env.example` with names only).
 5. **Validate at every boundary** with zod: Server Actions, route handlers, webhook payloads, AI structured output, JSON read from `projects.data`.
 6. **Authorize with `supabase.auth.getUser()`** on the server, never with unverified cookie session data.
 7. **Local-first files.** Tool engines process files in the browser (Web Workers). Do not add server upload paths for tools without an approved design change. Never log file names or contents.

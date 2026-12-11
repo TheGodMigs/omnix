@@ -3,6 +3,7 @@ import type { Route } from 'next';
 import { Menu } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Drawer } from '@/components/ui/drawer';
+import { ButtonLink } from '@/components/ui/button';
 import { Wordmark } from '@/components/ui/wordmark';
 
 const LINKS: ReadonlyArray<{ href: Route; label: string }> = [
@@ -33,8 +34,14 @@ export function SiteHeader() {
           </ul>
         </nav>
         <div className="flex items-center gap-2">
-          <div className="hidden md:block">
+          <div className="hidden items-center gap-2 md:flex">
             <ThemeToggle />
+            <ButtonLink href="/sign-in" variant="ghost" size="sm">
+              Sign in
+            </ButtonLink>
+            <ButtonLink href="/sign-up" size="sm">
+              Create account
+            </ButtonLink>
           </div>
           <Drawer
             title="Menu"
@@ -56,6 +63,12 @@ export function SiteHeader() {
                 ))}
               </ul>
             </nav>
+            <div className="mt-6 flex flex-col gap-2 border-t border-line pt-4">
+              <ButtonLink href="/sign-up">Create account</ButtonLink>
+              <ButtonLink href="/sign-in" variant="secondary">
+                Sign in
+              </ButtonLink>
+            </div>
             <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
               <span className="text-sm text-fg-muted">Theme</span>
               <ThemeToggle />

@@ -35,6 +35,6 @@ Only items 1–3 are needed to start M1/M2. The rest can wait until their milest
 
 ## After creating accounts
 
-1. Copy `.env.example` to `.env.local` and fill in values locally.
+1. Local development uses the local Supabase stack: run `pnpm db:start`, then `pnpm env:local` to write `.env.local`. Hosted keys (staging, production) go into Vercel environment variables, never into files.
 2. Run `stripe login` in a terminal (opens the browser to pair the CLI with the test-mode account).
 3. Tell Claude which services are ready; Claude wires them in during the matching milestone.
