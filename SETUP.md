@@ -38,3 +38,13 @@ Only items 1–3 are needed to start M1/M2. The rest can wait until their milest
 1. Local development uses the local Supabase stack: run `pnpm db:start`, then `pnpm env:local` to write `.env.local`. Hosted keys (staging, production) go into Vercel environment variables, never into files.
 2. Run `stripe login` in a terminal (opens the browser to pair the CLI with the test-mode account).
 3. Tell Claude which services are ready; Claude wires them in during the matching milestone.
+
+## Staging deployment (live since 2026-12-11)
+
+- **Site:** https://omnix-mocha.vercel.app (Vercel project `omnix-bde4/omnix`, production deploys from `main`).
+- **Database:** Supabase `omnix-staging` (`bovrwafhlewcmjjkuefw`, us-east-1). Schema: `pnpm exec supabase db push --remote`.
+- **Auth settings** live in `supabase/config.jsonc` under `remotes.staging`. Apply them with `scripts/push-staging-auth.ps1`: Supabase requires the SMTP password on every auth change, so the script asks for the Resend key (hidden) and never stores it.
+- **Email:** Resend over SMTP, sender `onboarding@resend.dev`. Until a domain is verified in Resend it only delivers to the Resend account owner, so only the founder can sign up. Free Supabase projects cannot use custom templates with the built-in sender, which is why custom SMTP is required.
+- **Vercel environment (Production):** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL` (the `*.supabase.co` address, not the site), `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. The Vercel Supabase and Upstash integrations also added other variables (including service-role and Postgres credentials as Secrets); the app does not read them.
+- **Preview deployments** lack the site and Supabase variables (they are Production-only), so previews cannot sign in yet.
+- After changing a `NEXT_PUBLIC_*` variable, redeploy: these values are built into the site.

@@ -503,4 +503,42 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     },
   },
+  // Hosted staging (omnix-staging). Only what differs from local; push with: supabase config push
+  "remotes": {
+    "staging": {
+      "project_id": "bovrwafhlewcmjjkuefw",
+      "auth": {
+        "site_url": "https://omnix-mocha.vercel.app",
+        // Production address, plus Vercel preview deployments of this project.
+        "additional_redirect_urls": [
+          "https://omnix-mocha.vercel.app/**",
+          "https://omnix-*-omnix-bde4.vercel.app/**",
+        ],
+        // Local tests send many emails quickly; hosted keeps Supabase's one-minute spacing.
+        // Pushing needs custom SMTP first: free projects on Supabase's built-in sender reject
+        // custom email templates (see SETUP.md).
+        "email": {
+          "max_frequency": "1m0s",
+          // Resend (custom SMTP).
+          "smtp": {
+            "enabled": true,
+            "host": "smtp.resend.com",
+            "port": 465,
+            "user": "resend",
+            // Read from your shell when pushing; never written to this file.
+            "pass": "env(RESEND_API_KEY)",
+            "admin_email": "onboarding@resend.dev",
+            "sender_name": "OMNIX",
+          },
+        },
+        // Emails per hour across the project; local keeps it low to exercise the limit in tests.
+        "rate_limit": { "email_sent": 30 },
+        // Not used by OMNIX yet; left as the hosted project has them.
+        "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
+        "sms": { "enable_confirmations": true },
+      },
+      "db": { "pooler": { "default_pool_size": 15, "max_client_conn": 200 } },
+      "storage": { "vector": { "enabled": false } },
+    },
+  },
 }
