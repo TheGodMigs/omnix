@@ -30,3 +30,6 @@ supabase/.temp/
 .DS_Store
 Thumbs.db
 *.log
+
+# local tooling
+.claude/
