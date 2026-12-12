@@ -49,6 +49,60 @@ export const invoiceSchema = z.object({
 export type InvoiceInput = z.input<typeof invoiceSchema>;
 export type Invoice = z.output<typeof invoiceSchema>;
 
+/**
+ * An invoice as typed so far, saved in projects (autosave keeps unfinished work, so
+ * fields are not required here; invoiceSchema still checks them before a PDF is made).
+ * Missing or malformed fields read back as their empty value.
+ */
+const text = (max: number) => z.string().max(max).catch('');
+const draftParty = z
+  .object({ name: text(120), details: text(500) })
+  .catch({ name: '', details: '' });
+
+export const invoiceDraftSchema = z.object({
+  number: text(40),
+  issueDate: text(10),
+  dueDate: text(10),
+  currency: z.enum(INVOICE_CURRENCIES).catch('USD'),
+  from: draftParty,
+  to: draftParty,
+  items: z
+    .array(
+      z.object({ description: text(200), quantity: text(12), unitPrice: text(15) }).catch({
+        description: '',
+        quantity: '1',
+        unitPrice: '',
+      }),
+    )
+    .max(100)
+    .catch([]),
+  taxRate: text(8),
+  notes: text(1000),
+});
+
+export type InvoiceDraft = z.output<typeof invoiceDraftSchema>;
+
+export function emptyInvoiceDraft(issueDate: string): InvoiceDraft {
+  return {
+    number: 'INV-001',
+    issueDate,
+    dueDate: '',
+    currency: 'USD',
+    from: { name: '', details: '' },
+    to: { name: '', details: '' },
+    items: [{ description: '', quantity: '1', unitPrice: '' }],
+    taxRate: '0',
+    notes: '',
+  };
+}
+
+/** A readable default title, e.g. "Invoice INV-001 · Acme Ltd". */
+export function invoiceTitle(draft: Pick<InvoiceDraft, 'number' | 'to'>): string {
+  const parts = [draft.number.trim() ? `Invoice ${draft.number.trim()}` : 'Untitled invoice'];
+  if (draft.to.name.trim()) parts.push(draft.to.name.trim());
+  return parts.join(' · ').slice(0, 200).trim();
+}
+
 /** All amounts in minor units (cents), rounded half away from zero per line. */
 export function computeTotals(invoice: Pick<Invoice, 'items' | 'taxRate'>) {
   const lines = invoice.items.map((item) => Math.round(item.quantity * item.unitPrice));

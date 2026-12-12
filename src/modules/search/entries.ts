@@ -1,3 +1,4 @@
+import type { Route } from 'next';
 import { TOOLS, TOOL_CATEGORIES, appToolHref } from '@/modules/tools';
 import type { PaletteEntry } from './command-palette';
 
@@ -25,6 +26,20 @@ export function buildPaletteEntries(): PaletteEntry[] {
       group: 'Pages',
       keywords: ['catalogue', 'utilities'],
       href: '/app/tools',
+    },
+    {
+      id: 'page:projects',
+      title: 'Projects',
+      group: 'Pages',
+      keywords: ['saved', 'invoices', 'documents', 'work'],
+      href: '/app/projects',
+    },
+    {
+      id: 'action:new-invoice',
+      title: 'New invoice',
+      group: 'Actions',
+      keywords: ['create', 'bill', 'invoice'],
+      href: '/app/tools/invoice-generator' as Route,
     },
     {
       id: 'page:activity',

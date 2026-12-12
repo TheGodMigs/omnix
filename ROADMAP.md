@@ -69,6 +69,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - `projects` table + RLS + plan limit function; list, create, rename, duplicate, archive, delete, export JSON; autosave with conflict-safe `updated_at` checks.
 - Invoice tool saves as a project.
 - **Exit:** limit enforcement proven in DB tests and E2E (Free user blocked at 4th project with an upgrade path).
+- **Status (2026-12-11):** built on branch `m5-projects`: `projects` table with RLS, column grants and a plan-limit trigger; projects list (active / archived) with a usage meter and "New invoice"; project page with autosave (conflict-safe on `updated_at`), rename, duplicate, archive / restore, JSON export and delete with confirmation; the invoice generator saves as a project; recent projects and a projects meter on the dashboard; project events in history; project search in the ⌘K palette via `search_user_content`. 71 pgTAP, 233 unit and 86 E2E tests pass. **Founder decision (2026-12-11):** every plan can save invoices as projects (Free: 3 in total), matching the pricing page.
 
 ### M6 · Subscriptions and entitlements (~4 days)
 

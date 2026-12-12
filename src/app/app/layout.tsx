@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { getCurrentUser } from '@/lib/supabase/server';
 import { signOut } from '@/modules/auth';
+import { searchProjects } from '@/modules/projects';
 import { CommandPalette, buildPaletteEntries } from '@/modules/search';
 import { AppFrame } from './app-frame';
 
@@ -18,7 +19,11 @@ export default async function AppLayout({ children }: LayoutProps<'/app'>) {
       topBar={
         <div className="flex items-center justify-end gap-3">
           <div className="min-w-0 flex-1">
-            <CommandPalette entries={buildPaletteEntries()} onSignOut={signOut} />
+            <CommandPalette
+              entries={buildPaletteEntries()}
+              onSignOut={signOut}
+              searchProjects={searchProjects}
+            />
           </div>
           <span className="hidden truncate text-sm text-fg-muted sm:inline">{user.email}</span>
           <form action={signOut}>

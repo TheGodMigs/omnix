@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/supabase/server';
 import { recordToolUse } from '@/modules/activity';
 import { FavoriteButton } from '@/modules/favorites';
 import { getFavoriteToolSlugs } from '@/modules/favorites/server';
+import { createProject } from '@/modules/projects';
 import { getTool, ToolPage } from '@/modules/tools';
 
 export async function generateMetadata({
@@ -28,6 +29,7 @@ export default async function AppToolPage({ params }: PageProps<'/app/tools/[slu
       backHref="/app/tools"
       batchLimit={plan.limits.batchFiles}
       onFirstUse={recordToolUse.bind(null, tool.slug)}
+      saveAsProject={createProject}
       actions={
         <FavoriteButton slug={tool.slug} name={tool.name} initial={favorites.includes(tool.slug)} />
       }

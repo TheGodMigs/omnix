@@ -24,7 +24,12 @@ test.describe('dashboard, activity and search', () => {
   test('new accounts see honest empty states', async ({ page }) => {
     await createSignedInUser(page, uniqueEmail('empty'));
     await expect(page.getByText('Star the tools you use most')).toBeVisible();
-    await expect(page.getByText('Nothing yet. Tools you use will show up here.')).toBeVisible();
+    await expect(
+      page.getByText('Nothing yet. Tools you use and projects you save will show up here.'),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Save an invoice as a project and it will appear here.'),
+    ).toBeVisible();
     await expect(page.getByRole('meter', { name: 'Favorites' })).toHaveAttribute(
       'aria-valuetext',
       '0 of 20',
@@ -96,7 +101,9 @@ test.describe('dashboard, activity and search', () => {
 
     // Open search from anywhere, find a tool, go there.
     await page.keyboard.press('Control+k');
-    const search = page.getByRole('combobox', { name: 'Search tools, pages and actions' });
+    const search = page.getByRole('combobox', {
+      name: 'Search tools, projects, pages and actions',
+    });
     await expect(search).toBeFocused();
     await expectAccessible(page);
     await page.keyboard.type('json');

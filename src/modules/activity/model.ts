@@ -28,8 +28,35 @@ export const activityRowSchema = z.object({
 
 export type ActivityItem = { id: number; title: string; href: string | null; createdAt: Date };
 
-export function describeActivity(row: z.output<typeof activityRowSchema>): ActivityItem {
+/**
+ * Readable history entry. Project titles are looked up at read time (never copied into
+ * history), so renames show and deleted projects are described without their content.
+ */
+export function describeActivity(
+  row: z.output<typeof activityRowSchema>,
+  projectTitles: ReadonlyMap<string, string> = new Map(),
+): ActivityItem {
   const createdAt = new Date(row.created_at);
+  if (row.subject_type === 'project' && row.subject_id) {
+    const verb =
+      row.kind === 'project.created' ? 'Created' : row.kind === 'project.edited' ? 'Edited' : null;
+    if (verb) {
+      const title = projectTitles.get(row.subject_id);
+      return title
+        ? {
+            id: row.id,
+            title: `${verb} ${title}`,
+            href: `/app/projects/${row.subject_id}`,
+            createdAt,
+          }
+        : {
+            id: row.id,
+            title: `${verb} a project that has since been deleted`,
+            href: null,
+            createdAt,
+          };
+    }
+  }
   if (row.kind === 'tool.used' && row.subject_type === 'tool' && row.subject_id) {
     const tool = getTool(row.subject_id);
     return tool

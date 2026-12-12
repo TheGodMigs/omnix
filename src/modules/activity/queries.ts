@@ -1,5 +1,6 @@
 import 'server-only';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { projectTitles } from '@/modules/projects/server';
 import {
   ACTIVITY_RANGES,
   activityRowSchema,
@@ -34,8 +35,16 @@ export async function listActivity(
   if (error) throw new Error('Could not load activity');
   const rows = activityRowSchema.array().parse(data);
   const page = rows.slice(0, limit);
+  const projectIds = [
+    ...new Set(
+      page.flatMap((row) =>
+        row.subject_type === 'project' && row.subject_id ? [row.subject_id] : [],
+      ),
+    ),
+  ];
+  const titles = await projectTitles(projectIds);
   return {
-    items: page.map(describeActivity),
+    items: page.map((row) => describeActivity(row, titles)),
     nextBefore: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
   };
 }

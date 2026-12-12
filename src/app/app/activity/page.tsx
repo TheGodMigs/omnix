@@ -55,8 +55,8 @@ export default async function ActivityPage({ searchParams }: PageProps<'/app/act
           <p className="label">Activity</p>
           <h1 className="text-3xl font-semibold">Activity</h1>
           <p className="max-w-[65ch] text-sm text-fg-muted">
-            What you’ve done in OMNIX. Only the tool you used is recorded, never your files or what
-            you typed. {retention}
+            What you’ve done in OMNIX. Only which tool or project you used is recorded, never your
+            files or what you typed. {retention}
           </p>
         </div>
         <ClearHistory disabled={items.length === 0 && !filtered && !filter.before} />

@@ -12,6 +12,8 @@ import { ActivityList } from '@/modules/activity';
 import { listActivity } from '@/modules/activity/server';
 import { FavoriteButton } from '@/modules/favorites';
 import { getFavoriteToolSlugs } from '@/modules/favorites/server';
+import { ProjectList } from '@/modules/projects';
+import { countProjects, listProjects } from '@/modules/projects/server';
 import { appToolHref, getTool, ToolCard, type ToolDefinition } from '@/modules/tools';
 
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -23,12 +25,15 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
   if (!user) redirect('/sign-in?next=/app');
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: profile }, plan, favoriteSlugs, recent] = await Promise.all([
-    supabase.from('profiles').select('display_name, created_at').eq('id', user.id).single(),
-    getPlanFor(user.id),
-    getFavoriteToolSlugs(),
-    listActivity({ range: 'all', tool: undefined, before: undefined }, 6),
-  ]);
+  const [{ data: profile }, plan, favoriteSlugs, recent, recentProjects, projectCount] =
+    await Promise.all([
+      supabase.from('profiles').select('display_name, created_at').eq('id', user.id).single(),
+      getPlanFor(user.id),
+      getFavoriteToolSlugs(),
+      listActivity({ range: 'all', tool: undefined, before: undefined }, 6),
+      listProjects('active', 3),
+      countProjects(),
+    ]);
 
   const { notice } = await searchParams;
   const name = profile?.display_name;
@@ -87,6 +92,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
             </h2>
             <Badge tone="accent">{plan.name}</Badge>
           </div>
+          <UsageMeter label="Saved projects" used={projectCount} limit={plan.limits.projects} />
           <UsageMeter label="Favorites" used={favoriteSlugs.length} limit={plan.limits.favorites} />
           <dl className="grid grid-cols-2 gap-4">
             <Readout
@@ -102,6 +108,29 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
           </ButtonLink>
         </section>
       </div>
+
+      <section aria-labelledby="projects-heading" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="projects-heading" className="text-lg font-semibold">
+            Recent projects
+          </h2>
+          <Link href="/app/projects" className="rounded-sm text-sm text-fg-muted hover:text-fg">
+            All projects
+          </Link>
+        </div>
+        {recentProjects.length > 0 ? (
+          <ProjectList projects={recentProjects} />
+        ) : (
+          <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong p-6">
+            <p className="text-sm text-fg-muted">
+              Save an invoice as a project and it will appear here.
+            </p>
+            <ButtonLink href="/app/projects" variant="secondary" size="sm">
+              Go to projects
+            </ButtonLink>
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="activity-heading" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-4">
@@ -120,7 +149,9 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
             items={recent.items.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() }))}
           />
         ) : (
-          <p className="text-sm text-fg-muted">Nothing yet. Tools you use will show up here.</p>
+          <p className="text-sm text-fg-muted">
+            Nothing yet. Tools you use and projects you save will show up here.
+          </p>
         )}
       </section>
 
@@ -140,7 +171,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
           />
         </dl>
         <p className="max-w-[60ch] text-sm text-fg-muted">
-          Saved projects and the AI business planner arrive in later releases.
+          The AI business planner arrives in a later release.
         </p>
       </section>
     </div>

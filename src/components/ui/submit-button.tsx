@@ -9,14 +9,20 @@ export function SubmitButton({
   children,
   pendingLabel,
   className,
+  disabled = false,
   ...style
-}: ButtonStyleProps & { children: ReactNode; pendingLabel: string; className?: string }) {
+}: ButtonStyleProps & {
+  children: ReactNode;
+  pendingLabel: string;
+  className?: string;
+  disabled?: boolean;
+}) {
   const { pending } = useFormStatus();
   return (
     <Button
       type="submit"
-      aria-disabled={pending}
-      disabled={pending}
+      aria-disabled={pending || disabled}
+      disabled={pending || disabled}
       className={className}
       {...style}
     >
