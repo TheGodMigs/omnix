@@ -31,6 +31,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
     // Email links must point at this server; Supabase allow-lists localhost:3100.
-    env: { NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}` },
+    // OMNIX_AI_FAKE selects the test-only AI adapter (honoured only against a local stack).
+    env: { NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`, OMNIX_AI_FAKE: '1' },
   },
 });

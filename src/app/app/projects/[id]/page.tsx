@@ -2,8 +2,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import { getCurrentUser } from '@/lib/supabase/server';
-import { ProjectEditor, parseProjectData, projectIdSchema } from '@/modules/projects';
+import { aiConfigured, getAllowance } from '@/lib/ai';
+import { getPlanFor } from '@/lib/entitlements';
+import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
+import { businessPlanDataSchema } from '@/modules/planner';
+import { listSections } from '@/modules/planner/server';
+import {
+  BusinessPlanEditor,
+  ProjectEditor,
+  parseProjectData,
+  projectIdSchema,
+} from '@/modules/projects';
 import { getProject } from '@/modules/projects/server';
 
 async function load(rawId: string) {
@@ -27,6 +36,46 @@ export default async function ProjectPage({ params }: PageProps<'/app/projects/[
   const project = await load(id);
   if (!project) notFound();
 
+  const editorProject = {
+    id: project.id,
+    title: project.title,
+    archived: project.archived_at !== null,
+    updatedAt: project.updated_at,
+    type: project.type,
+    schemaVersion: project.schema_version,
+    createdAt: project.created_at,
+  };
+
+  let editor;
+  if (project.type === 'business_plan') {
+    const supabase = await createSupabaseServerClient();
+    const available = aiConfigured();
+    const [sections, plan, allowance] = await Promise.all([
+      listSections(supabase, project.id),
+      getPlanFor(user.id),
+      available ? getAllowance(supabase, user.id) : Promise.resolve(null),
+    ]);
+    editor = (
+      <BusinessPlanEditor
+        key={project.id}
+        project={editorProject}
+        data={businessPlanDataSchema.parse(project.data)}
+        sections={sections}
+        allowance={allowance}
+        aiAvailable={available}
+        exports={plan.limits.exports}
+      />
+    );
+  } else {
+    editor = (
+      <ProjectEditor
+        key={project.id}
+        project={editorProject}
+        draft={parseProjectData(project.type, project.data)}
+      />
+    );
+  }
+
   return (
     <div className="container-page flex flex-col gap-8 py-10">
       <Link
@@ -35,19 +84,7 @@ export default async function ProjectPage({ params }: PageProps<'/app/projects/[
       >
         <ArrowLeft aria-hidden="true" strokeWidth={1.5} className="size-4" /> All projects
       </Link>
-      <ProjectEditor
-        key={project.id}
-        project={{
-          id: project.id,
-          title: project.title,
-          archived: project.archived_at !== null,
-          updatedAt: project.updated_at,
-          type: project.type,
-          schemaVersion: project.schema_version,
-          createdAt: project.created_at,
-        }}
-        draft={parseProjectData(project.type, project.data)}
-      />
+      {editor}
     </div>
   );
 }

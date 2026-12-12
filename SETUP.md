@@ -49,6 +49,12 @@ Only items 1–3 are needed to start M1/M2. The rest can wait until their milest
 - **Preview deployments** lack the site and Supabase variables (they are Production-only), so previews cannot sign in yet.
 - After changing a `NEXT_PUBLIC_*` variable, redeploy: these values are built into the site.
 
+## AI (Anthropic, since M7)
+
+- **Account:** an Anthropic Console account (platform.claude.com) with prepaid credits (minimum purchase $5; the API has no free tier). Create a workspace for OMNIX with a monthly spend limit, and an API key in it.
+- **Local development:** `powershell -ExecutionPolicy Bypass -File scripts\set-anthropic-key.ps1` saves the key to `.env.local` with a hidden prompt; `pnpm env:local` keeps it. Without a key the planner still works for hand-written sections. Tests never call Anthropic: `pnpm test:ai` and E2E use the local fake adapter.
+- **Staging (Vercel, Production):** add `ANTHROPIC_API_KEY` (and `SUPABASE_SERVICE_ROLE_KEY`, already there for billing), then redeploy. The migration must be pushed first (`supabase db push`).
+
 ## Billing (Stripe, since M6)
 
 - **Account:** Stripe sandbox "Omnix sandbox" (test mode; no real money). Stripe **Managed Payments** is on, so Stripe is the merchant of record and products need a tax code.

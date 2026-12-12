@@ -6,7 +6,8 @@
 // local webhook secret are not secrets (local-only defaults). With --write, the Stripe
 // test key and webhook-forwarding secret are also read from the Stripe CLI login on this
 // machine, if there is one; they are written to .env.local only and never printed.
-// A Stripe test key already in .env.local (from scripts/set-stripe-key.ps1) is kept.
+// A Stripe test key already in .env.local (from scripts/set-stripe-key.ps1) is kept, and so is
+// an Anthropic API key (from scripts/set-anthropic-key.ps1).
 import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -38,6 +39,7 @@ function stripeCli(args) {
 if (process.argv.includes('--write')) {
   const previous = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : '';
   const testKey = /^STRIPE_SECRET_KEY=(sk_test_\S+|rk_test_\S+)$/m.exec(previous)?.[1];
+  const anthropicKey = /^ANTHROPIC_API_KEY=(sk-ant-\S+)$/m.exec(previous)?.[1];
   const printed = stripeCli(['listen', '--print-secret'])?.trim();
   const forwardingSecret = printed?.startsWith('whsec_') ? printed : null;
   writeFileSync(
@@ -51,11 +53,14 @@ if (process.argv.includes('--write')) {
         : '# STRIPE_SECRET_KEY: add a test key with scripts/set-stripe-key.ps1',
       // `stripe listen --forward-to localhost:3000/api/stripe/webhook` signs with this secret.
       `STRIPE_WEBHOOK_SECRET=${forwardingSecret || LOCAL_WEBHOOK_SECRET}`,
+      anthropicKey
+        ? `ANTHROPIC_API_KEY=${anthropicKey}`
+        : '# ANTHROPIC_API_KEY: add a key with scripts/set-anthropic-key.ps1 (AI planner)',
       '',
     ].join('\n'),
   );
   console.log(
-    `Wrote .env.local (Stripe test key: ${testKey ? 'kept' : 'not set'}; webhook forwarding: ${forwardingSecret ? 'Stripe CLI' : 'local test secret'})`,
+    `Wrote .env.local (Stripe test key: ${testKey ? 'kept' : 'not set'}; Anthropic key: ${anthropicKey ? 'kept' : 'not set'}; webhook forwarding: ${forwardingSecret ? 'Stripe CLI' : 'local test secret'})`,
   );
 } else {
   console.log([...lines, `STRIPE_WEBHOOK_SECRET=${LOCAL_WEBHOOK_SECRET}`].join('\n'));

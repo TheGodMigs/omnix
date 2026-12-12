@@ -24,4 +24,7 @@ export const RULES = {
   projectSearchByUser: { id: 'project-search:user', limit: 600, windowSeconds: 3600 },
   // Each checkout or portal visit calls Stripe's API.
   billingByUser: { id: 'billing:user', limit: 30, windowSeconds: 3600 },
+  // AI requests cost money; credits are the real limit, this stops scripted bursts.
+  aiGenerateByUser: { id: 'ai-generate:user', limit: 60, windowSeconds: 3600 },
+  exportByUser: { id: 'export:user', limit: 60, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitRule>;

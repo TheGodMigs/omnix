@@ -31,8 +31,15 @@ export function buildPaletteEntries(): PaletteEntry[] {
       id: 'page:projects',
       title: 'Projects',
       group: 'Pages',
-      keywords: ['saved', 'invoices', 'documents', 'work'],
+      keywords: ['saved', 'invoices', 'business plans', 'documents', 'work'],
       href: '/app/projects',
+    },
+    {
+      id: 'action:new-business-plan',
+      title: 'New business plan',
+      group: 'Actions',
+      keywords: ['create', 'plan', 'business', 'ai', 'planner', 'startup'],
+      action: 'new-business-plan',
     },
     {
       id: 'action:new-invoice',

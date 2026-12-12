@@ -29,16 +29,16 @@
 
 ### Key decisions
 
-| Decision        | Choice                                                                                                                                                | Why                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Repo shape      | Single Next.js app, modular folders; split into a monorepo only when a second deployable appears                                                      | Less tooling overhead at this stage         |
-| Rendering       | App Router, Server Components by default, client components only where interactive                                                                    | Smaller bundles, secrets stay on the server |
-| Data access     | Supabase JS with the **user's session** for nearly everything (RLS enforced); service-role client only in webhook, metering and account deletion code | Least privilege                             |
-| Mutations       | Server Actions for forms; Route Handlers for streaming AI, webhooks and anything called by third parties                                              | Built-in origin checks; streaming support   |
-| Validation      | `zod` schemas shared between client and server; server always re-validates                                                                            | One source of truth                         |
-| UI primitives   | Native elements first (`<dialog>`, radio inputs); Radix primitives only where needed and only if CSP-safe (no nonce-less injected `<style>` tags)     | Accessible behaviour without a generic look |
-| Package manager | pnpm                                                                                                                                                  | Fast, strict                                |
-| Language        | TypeScript `strict`, `noUncheckedIndexedAccess`                                                                                                       | Correctness                                 |
+| Decision        | Choice                                                                                                                                                                                   | Why                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Repo shape      | Single Next.js app, modular folders; split into a monorepo only when a second deployable appears                                                                                         | Less tooling overhead at this stage         |
+| Rendering       | App Router, Server Components by default, client components only where interactive                                                                                                       | Smaller bundles, secrets stay on the server |
+| Data access     | Supabase JS with the **user's session** for nearly everything (RLS enforced); service-role client only in billing (webhook, checkout sync), AI credit metering and account deletion code | Least privilege                             |
+| Mutations       | Server Actions for forms; Route Handlers for streaming AI, webhooks and anything called by third parties                                                                                 | Built-in origin checks; streaming support   |
+| Validation      | `zod` schemas shared between client and server; server always re-validates                                                                                                               | One source of truth                         |
+| UI primitives   | Native elements first (`<dialog>`, radio inputs); Radix primitives only where needed and only if CSP-safe (no nonce-less injected `<style>` tags)                                        | Accessible behaviour without a generic look |
+| Package manager | pnpm                                                                                                                                                                                     | Fast, strict                                |
+| Language        | TypeScript `strict`, `noUncheckedIndexedAccess`                                                                                                                                          | Correctness                                 |
 
 ## 2. Directory structure
 
@@ -144,6 +144,12 @@ interface AIProvider {
 - Hard per-request `maxTokens`; per-user daily ceiling as abuse protection on top of monthly allowance.
 - User input is wrapped as data in prompts; model output is rendered as sanitized Markdown (no raw HTML).
 - Provider API keys exist only in server env vars; zero-retention / no-training settings enabled where the provider offers them.
+
+**As built in M7.** `lib/ai/types.ts` (interface above, without `schema`; adds `effort` and an abort `signal`), `lib/ai/providers/anthropic.ts` (`@anthropic-ai/sdk`, streaming, `stop_reason: "refusal"` → `AIProviderError('refused')`; Haiku has no server-side refusal fallback, so a refusal is refunded and shown as such) and `lib/ai/providers/fake.ts` (test only). `AI_FEATURE_ROUTING['planner.section']` = Anthropic `claude-haiku-5-5`, `maxTokens` 8,000, effort `medium` (founder decision 2026-12-12). The fake adapter is selected only when `OMNIX_AI_FAKE=1` **and** the app is not on Vercel **and** the Supabase URL is localhost/127.0.0.1, so it cannot run in production; it labels its own output as test text.
+
+`lib/ai/metering.ts` `runMetered`: reserve the worst case (estimated input + full `maxTokens` output) → stream → `commit` (save the section) → settle actual usage (capped at the reservation). Provider failure, refusal, empty output or a failed save → refund in full and nothing is saved. A cancelled request (the visitor stops or leaves) is charged for the estimated tokens it produced and not saved. The ledger is the database functions below, called with the **service-role client** (users cannot write `ai_usage` or `credit_ledger`).
+
+Planner HTTP: `POST /api/ai/planner` (`{projectId, section}`; same-origin check, `getUser`, zod, rate limit `aiGenerateByUser` 60/h, `requireEntitlement('ai.generate')`, then `runMetered`) answers with NDJSON events `text` / `done` / `error` (`modules/planner/stream-protocol.ts`, validated on both sides). `GET /api/planner/[id]/export?format=markdown|pdf|docx` renders on the server (pdf-lib, docx); PDF and DOCX need `requireEntitlement('export.pdf'|'export.docx')` (`plans.limits.exports`). Prompts: `modules/planner/prompts/section-v1.ts` (`planner.section@1`); founder answers and other sections go in escaped XML tags as data; the system prompt forbids invented statistics and asks for assumptions to be labelled. Sections record `generated_by` (`ai:<provider>/<model>@<prompt version>` or `user`).
 
 ### 3.4 Billing
 
@@ -291,6 +297,16 @@ create table ai_usage (
 );
 ```
 
+Credits as built in M7 (`20261212000200_planner_and_credits.sql`). Monthly grants are implicit rather than ledger rows: `remaining = plans.monthly_credits + sum(credit_ledger.delta for the current period)`, where the period is the paid subscription's current billing period, otherwise the calendar month (UTC). `ai_usage` adds `reserved_credits`, `period_start` and `settled_at`. Functions (all `security definer`, `search_path=''`):
+
+- `ai_allowance(uid)` → plan, allowance, used, remaining, period; callable by the signed-in user for themselves (and the service role).
+- `ai_reserve(uid, feature, provider, model, credits, daily_cap)` → usage id; advisory-locked per user, so two simultaneous requests cannot both spend the last credits. Raises with hint `ai_credits` (allowance) or `ai_daily_cap` (300 credits per rolling 24 h). Reservations open for more than 10 minutes are refunded first.
+- `ai_settle(usage_id, tokens…, cost, credits)` → credits charged, or null if already settled (exactly once).
+- `ai_fail(usage_id)` → refunds the reservation once.
+- Reserve, settle and fail are service-role only.
+
+`plan_sections` (project_id, section_key) holds each section's Markdown (≤ 30,000 characters), `locked` and `generated_by`; owner-only RLS; inserts only into the owner's `business_plan` projects; at most 20 sections per plan. `projects.type` now allows `'business_plan'`; its `data` holds the intake answers only.
+
 ### RLS policy summary
 
 | Table                                           | select                    | insert                                                    | update                                           | delete              |
@@ -315,7 +331,7 @@ Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc.
 - Supabase Auth via `@supabase/ssr` with HTTP-only cookies.
 - Server code uses `supabase.auth.getUser()` (validated against Supabase), never an unverified session from cookies, for authorization decisions.
 - `proxy.ts` refreshes sessions and redirects unauthenticated requests for protected paths (`/app/**`, `/reset-password`) to `/sign-in?next=…`. Marketing pages skip Supabase entirely. Layouts re-check the user (defence in depth).
-- Keys: Supabase's **publishable key** (`sb_publishable_…`) replaces the legacy anon key. The secret/service-role key is not used by the app yet.
+- Keys: Supabase's **publishable key** (`sb_publishable_…`) replaces the legacy anon key. The secret/service-role key is used only on the server, by billing and AI credit metering (`lib/supabase/admin.ts`).
 - Email + password with **required email confirmation**; passwords ≥ 10 characters with letters and digits (`supabase/config.jsonc` and zod agree). `secure_password_change` on.
 - Email links (confirm, recovery, email change) go to `/auth/confirm` with a `token_hash`. The page verifies only when the person presses a button (a POST via Server Action), so mail scanners that prefetch links cannot consume the token, and the link works on a different device than sign-up.
 - `next` redirects pass through `safeNextPath` (same-origin paths only).
@@ -347,6 +363,8 @@ Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc.
 - 1 credit = $0.001 of provider cost at list price (configurable `CREDIT_USD_VALUE`). Actual token usage × per-model price table (in config) → credits.
 - Allowances (PRODUCT §6) translate to **maximum AI spend per user per month**: Free $0.05, Plus $0.60, Pro $2.00 at the proposed values. That keeps worst-case AI cost at ≈ 7.5% (Plus) and ≈ 10% (Pro) of the price. Founder may raise allowances (F-3).
 - Per-model price tables must be verified against the provider's current pricing page at implementation time; they are config, not code.
+- As built (`lib/ai/pricing.ts`, verified 2026-12-12): Haiku 5.5 $0.10 / $0.50 per million input / output tokens (prompts up to 100K tokens; $0.50 / $2.50 above). Credits = cost rounded up to whole credits, at least 1 per request that ran. A planner section reserves 5 credits and typically costs 1–2. `DAILY_CREDIT_CEILING` = 300 credits per user per rolling 24 hours.
+- Env: `ANTHROPIC_API_KEY` (server only; without it, and without the service-role key, AI writing is shown as unavailable and manual editing still works). `OMNIX_AI_FAKE` is for local tests only (see §3.3).
 
 ## 9. Testing strategy
 

@@ -5,6 +5,9 @@ import { NewInvoiceButton } from './new-invoice-button';
 import { ProjectActions } from './project-actions';
 import { ProjectList } from './project-list';
 
+// Server Actions import server-only modules; these tests never call them.
+vi.mock('@/modules/planner/actions', () => ({}));
+
 vi.mock('./actions', () => ({
   createBlankInvoice: vi.fn(),
   deleteProject: vi.fn(),

@@ -1,10 +1,12 @@
 import type { Route } from 'next';
 import { z } from 'zod';
+import { businessPlanDataSchema } from '@/modules/planner';
 import { invoiceDraftSchema } from '@/modules/tools';
 
-/** Project types that exist today. 'business_plan' joins with the AI planner (M7). */
+/** Project types. A business plan's sections live in plan_sections (modules/planner). */
 export const PROJECT_TYPES = {
   invoice: { label: 'Invoice', schemaVersion: 1, data: invoiceDraftSchema },
+  business_plan: { label: 'Business plan', schemaVersion: 1, data: businessPlanDataSchema },
 } as const;
 
 export type ProjectType = keyof typeof PROJECT_TYPES;
@@ -18,8 +20,11 @@ export const projectTitleSchema = z
   .max(200, 'Use 200 characters or fewer.');
 
 /** Validates and normalises a project's data for its type (rule 5: JSON from projects.data). */
-export function parseProjectData(type: ProjectType, data: unknown) {
-  return PROJECT_TYPES[type].data.parse(data);
+export function parseProjectData<T extends ProjectType>(
+  type: T,
+  data: unknown,
+): z.output<(typeof PROJECT_TYPES)[T]['data']> {
+  return PROJECT_TYPES[type].data.parse(data) as z.output<(typeof PROJECT_TYPES)[T]['data']>;
 }
 
 /** A row as stored. Unknown types (from a newer release) are rejected when read. */

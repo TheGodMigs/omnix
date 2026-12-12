@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 /**
  * Server-only secrets (CLAUDE.md rule 4). All optional so the app still builds and runs
- * without billing; features that need one check for it and are hidden when it is absent.
+ * without billing or AI; features that need one check for it and are hidden when it is absent.
  */
 const serverEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
@@ -15,6 +15,12 @@ const serverEnvSchema = z.object({
     .string()
     .regex(/^whsec_[A-Za-z0-9_]+$/, 'must be a Stripe webhook signing secret')
     .optional(),
+  ANTHROPIC_API_KEY: z
+    .string()
+    .regex(/^sk-ant-[A-Za-z0-9_-]+$/, 'must be an Anthropic API key')
+    .optional(),
+  /** '1' selects the test-only AI adapter, and only on a local stack (see lib/ai). */
+  OMNIX_AI_FAKE: z.enum(['1']).optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -26,6 +32,8 @@ export function serverEnv(): ServerEnv {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || undefined,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || undefined,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || undefined,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
+    OMNIX_AI_FAKE: process.env.OMNIX_AI_FAKE || undefined,
   });
   return cached;
 }

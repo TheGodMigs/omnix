@@ -3,6 +3,9 @@ import { expectNoAxeViolations } from '@/test/axe';
 import { CommandPalette } from './command-palette';
 import { buildPaletteEntries } from './entries';
 
+// Server Actions import server-only modules; these tests never call them.
+vi.mock('@/modules/planner/actions', () => ({}));
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 // Server actions are not loaded in unit tests; project search is passed in as a prop.

@@ -10,6 +10,7 @@ import { EntitlementError } from '@/lib/errors';
 import { RULES, rateLimit } from '@/lib/rate-limit';
 import type { RateLimitRule } from '@/lib/rate-limit/rules';
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
+import { emptyBusinessPlan } from '@/modules/planner';
 import { emptyInvoiceDraft, invoiceTitle, type SaveAsProjectResult } from '@/modules/tools';
 import {
   PROJECT_TYPES,
@@ -94,7 +95,7 @@ async function insertProject(
   return { id };
 }
 
-const createInput = z.object({ type: projectTypeSchema, data: z.unknown() });
+const createInput = z.object({ type: z.literal('invoice'), data: z.unknown() });
 
 /** Saves tool output as a new project, then opens it. */
 export async function createProject(raw: {
@@ -132,6 +133,20 @@ export async function createBlankInvoice(): Promise<ProjectActionResult> {
     title: 'Untitled invoice',
     data: emptyInvoiceDraft(new Date().toISOString().slice(0, 10)),
     schema_version: PROJECT_TYPES.invoice.schemaVersion,
+  });
+  if ('ok' in result) return result;
+  redirect(projectHref(result.id));
+}
+
+/** Starts a blank business plan (the "New business plan" button and palette action). */
+export async function createBlankBusinessPlan(): Promise<ProjectActionResult> {
+  const s = await session(RULES.projectChangeByUser);
+  if (s.failure) return s.failure;
+  const result = await insertProject(s, {
+    type: 'business_plan',
+    title: 'Untitled business plan',
+    data: emptyBusinessPlan(),
+    schema_version: PROJECT_TYPES.business_plan.schemaVersion,
   });
   if ('ok' in result) return result;
   redirect(projectHref(result.id));
@@ -245,6 +260,22 @@ export async function duplicateProject(rawId: string): Promise<ProjectActionResu
     schema_version: Number(source.schema_version),
   });
   if ('ok' in result) return result;
+  if (type.data === 'business_plan') {
+    // A plan's text lives in its sections; copy them too (owner and versions are new).
+    const { data: sections } = await s.supabase
+      .from('plan_sections')
+      .select('section_key, content, locked, generated_by')
+      .eq('project_id', id.data);
+    if (sections?.length) {
+      const { error: copyError } = await s.supabase
+        .from('plan_sections')
+        .insert(sections.map((row) => ({ ...row, project_id: result.id })));
+      if (copyError) {
+        await s.supabase.from('projects').delete().eq('id', result.id);
+        return { ok: false, error: 'The project couldn’t be copied. Try again.' };
+      }
+    }
+  }
   redirect(projectHref(result.id));
 }
 

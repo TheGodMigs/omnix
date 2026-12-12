@@ -14,11 +14,19 @@ import {
 } from 'react';
 import { writePreference } from '@/components/theme/theme-store';
 import { cn } from '@/lib/cn';
-import { PROJECT_TYPES, projectHref, type ProjectSummary } from '@/modules/projects';
+import {
+  PROJECT_TYPES,
+  createBlankBusinessPlan,
+  projectHref,
+  type ProjectSummary,
+} from '@/modules/projects';
 import { searchItems, type SearchGroup, type SearchItem } from './search';
 
 export type PaletteEntry = SearchItem &
-  ({ href: Route } | { action: 'theme-light' | 'theme-dark' | 'theme-system' | 'sign-out' });
+  (
+    | { href: Route }
+    | { action: 'theme-light' | 'theme-dark' | 'theme-system' | 'sign-out' | 'new-business-plan' }
+  );
 
 const GROUP_ORDER: SearchGroup[] = ['Tools', 'Projects', 'Pages', 'Actions'];
 
@@ -111,6 +119,13 @@ export function CommandPalette({
     close();
     if ('href' in entry) return router.push(entry.href);
     if (entry.action === 'sign-out') return startTransition(() => onSignOut());
+    if (entry.action === 'new-business-plan') {
+      // Opens the new plan; at the plan's project limit, Projects explains the options.
+      return startTransition(async () => {
+        const result = await createBlankBusinessPlan();
+        if (!result.ok) router.push('/app/projects');
+      });
+    }
     writePreference(
       entry.action === 'theme-light' ? 'light' : entry.action === 'theme-dark' ? 'dark' : 'system',
     );

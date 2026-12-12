@@ -6,7 +6,13 @@ import { SubmitButton } from '@/components/ui/submit-button';
 import { createBlankInvoice, type ProjectActionResult } from './actions';
 
 /** Starts a blank invoice project. At the plan limit it explains why and links to plans. */
-export function NewInvoiceButton({ atLimit }: { atLimit: boolean }) {
+export function NewInvoiceButton({
+  atLimit,
+  variant = 'primary',
+}: {
+  atLimit: boolean;
+  variant?: 'primary' | 'secondary';
+}) {
   const [state, action] = useActionState<ProjectActionResult | null>(
     () => createBlankInvoice(),
     null,
@@ -17,7 +23,7 @@ export function NewInvoiceButton({ atLimit }: { atLimit: boolean }) {
   return (
     <div className="flex flex-col items-start gap-2">
       <form action={action}>
-        <SubmitButton disabled={atLimit} pendingLabel="Creating…">
+        <SubmitButton disabled={atLimit} variant={variant} pendingLabel="Creating…">
           New invoice
         </SubmitButton>
       </form>
