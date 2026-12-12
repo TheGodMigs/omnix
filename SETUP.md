@@ -48,3 +48,12 @@ Only items 1–3 are needed to start M1/M2. The rest can wait until their milest
 - **Vercel environment (Production):** `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL` (the `*.supabase.co` address, not the site), `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. The Vercel Supabase and Upstash integrations also added other variables (including service-role and Postgres credentials as Secrets); the app does not read them.
 - **Preview deployments** lack the site and Supabase variables (they are Production-only), so previews cannot sign in yet.
 - After changing a `NEXT_PUBLIC_*` variable, redeploy: these values are built into the site.
+
+## Billing (Stripe, since M6)
+
+- **Account:** Stripe sandbox "Omnix sandbox" (test mode; no real money). Stripe **Managed Payments** is on, so Stripe is the merchant of record and products need a tax code.
+- **Products and prices:** `pnpm stripe:setup` creates or checks them from the `plans` table, using the Stripe CLI login (`stripe login`). Run it again after changing a price in `plans`; existing subscribers keep their old price.
+- **Local development:** `pnpm env:local` writes the local service-role key and webhook secret. Add your Stripe test key with `powershell -ExecutionPolicy Bypass -File scripts\set-stripe-key.ps1` (hidden prompt; Stripe dashboard → Developers → API keys → Secret key). To receive webhooks locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook`, then `pnpm env:local` again to pick up its signing secret. The checkout return page syncs the subscription on its own, so local checkout works without `stripe listen`.
+- **Tests against Stripe:** `pnpm test:stripe` (needs the test key and `pnpm db:start`).
+- **Test card:** 4242 4242 4242 4242, any future date, any CVC.
+- **Staging (Vercel, Production):** needs `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`, plus a webhook endpoint in Stripe for `https://omnix-mocha.vercel.app/api/stripe/webhook` (events: `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid`, `invoice.payment_failed`). Without them the site keeps working with billing switched off.

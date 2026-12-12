@@ -78,6 +78,7 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - `lib/entitlements` and `requireEntitlement` wired into project creation and exports.
 - Billing settings page: current plan, renewal date, manage button.
 - **Exit:** Stripe CLI-driven tests for upgrade, downgrade, cancel, payment failure, duplicate and out-of-order events.
+- **Status (2026-12-12):** built on branch `m6-billing`: billing tables with RLS; checkout and Customer Portal; signature-verified, idempotent, order-safe webhook; plan resolution from subscriptions with a 7-day past-due grace; `requireEntitlement` on project creation; billing page and pricing-page buttons. 97 pgTAP, 253 unit, E2E and 3 real-sandbox Stripe tests pass, and a real test-mode checkout and portal visit were checked by hand. **Founder decisions (2026-12-12):** Stripe Managed Payments (Stripe is merchant of record and handles sales tax/VAT, fraud and disputes, for an extra fee) instead of plain Stripe Tax, which supersedes the F-8 default; tax code "SaaS, business use"; prices shown plus tax where it applies. Export entitlements wait for the Pro export formats (M7).
 
 ### M7 · AI business planning workspace (~6 days)
 

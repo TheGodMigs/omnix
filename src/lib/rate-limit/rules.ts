@@ -22,4 +22,6 @@ export const RULES = {
   projectSaveByUser: { id: 'project-save:user', limit: 2400, windowSeconds: 3600 },
   projectChangeByUser: { id: 'project-change:user', limit: 120, windowSeconds: 3600 },
   projectSearchByUser: { id: 'project-search:user', limit: 600, windowSeconds: 3600 },
+  // Each checkout or portal visit calls Stripe's API.
+  billingByUser: { id: 'billing:user', limit: 30, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitRule>;

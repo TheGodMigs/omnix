@@ -49,11 +49,11 @@ export function buildPaletteEntries(): PaletteEntry[] {
       href: '/app/activity',
     },
     {
-      id: 'page:pricing',
-      title: 'Plans and pricing',
+      id: 'page:billing',
+      title: 'Plans and billing',
       group: 'Pages',
-      keywords: ['upgrade', 'plus', 'pro', 'billing'],
-      href: '/pricing',
+      keywords: ['upgrade', 'plus', 'pro', 'pricing', 'subscription', 'invoice', 'card'],
+      href: '/app/billing',
     },
     {
       id: 'action:light',
