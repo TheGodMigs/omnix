@@ -6,6 +6,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { Readout } from '@/components/ui/readout';
 import { UsageMeter } from '@/components/ui/usage-meter';
+import { aiConfigured, getAllowance } from '@/lib/ai';
 import { getPlanFor } from '@/lib/entitlements';
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
 import { ActivityList } from '@/modules/activity';
@@ -25,7 +26,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
   if (!user) redirect('/sign-in?next=/app');
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: profile }, plan, favoriteSlugs, recent, recentProjects, projectCount] =
+  const [{ data: profile }, plan, favoriteSlugs, recent, recentProjects, projectCount, allowance] =
     await Promise.all([
       supabase.from('profiles').select('display_name, created_at').eq('id', user.id).single(),
       getPlanFor(user.id),
@@ -33,6 +34,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
       listActivity({ range: 'all', tool: undefined, before: undefined }, 6),
       listProjects('active', 3),
       countProjects(),
+      aiConfigured() ? getAllowance(supabase, user.id).catch(() => null) : Promise.resolve(null),
     ]);
 
   const { notice } = await searchParams;
@@ -94,6 +96,13 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
           </div>
           <UsageMeter label="Saved projects" used={projectCount} limit={plan.limits.projects} />
           <UsageMeter label="Favorites" used={favoriteSlugs.length} limit={plan.limits.favorites} />
+          {allowance ? (
+            <UsageMeter
+              label="AI allowance used"
+              used={allowance.used}
+              limit={allowance.allowance}
+            />
+          ) : null}
           <dl className="grid grid-cols-2 gap-4">
             <Readout
               label="History kept"

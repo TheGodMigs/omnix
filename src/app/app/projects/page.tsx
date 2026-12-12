@@ -6,7 +6,7 @@ import { UsageMeter } from '@/components/ui/usage-meter';
 import { getPlanFor } from '@/lib/entitlements';
 import { cn } from '@/lib/cn';
 import { getCurrentUser } from '@/lib/supabase/server';
-import { NewInvoiceButton, ProjectList } from '@/modules/projects';
+import { NewBusinessPlanButton, NewInvoiceButton, ProjectList } from '@/modules/projects';
 import { countProjects, listProjects } from '@/modules/projects/server';
 
 export const metadata: Metadata = { title: 'Projects' };
@@ -42,12 +42,15 @@ export default async function ProjectsPage({ searchParams }: PageProps<'/app/pro
           <h1 className="text-3xl font-semibold">Projects</h1>
           <p className="max-w-[65ch] text-sm text-fg-muted">
             Work you’ve chosen to save, kept in your account and saved automatically as you edit.
-            Invoices you save from the invoice generator appear here.
+            Business plans and the invoices you save from the invoice generator appear here.
           </p>
         </div>
         <div className="flex w-full max-w-72 flex-col gap-4">
           <UsageMeter label="Saved projects" used={total} limit={cap} />
-          <NewInvoiceButton atLimit={atLimit} />
+          <div className="flex flex-wrap items-start gap-3">
+            <NewBusinessPlanButton atLimit={atLimit} />
+            <NewInvoiceButton atLimit={atLimit} variant="secondary" />
+          </div>
         </div>
       </header>
 
@@ -75,7 +78,8 @@ export default async function ProjectsPage({ searchParams }: PageProps<'/app/pro
       ) : (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong p-6">
           <p className="text-sm text-fg-muted">
-            No projects yet. Start a new invoice, or save one from the invoice generator.
+            No projects yet. Start a business plan or an invoice, or save one from the invoice
+            generator.
           </p>
         </div>
       )}

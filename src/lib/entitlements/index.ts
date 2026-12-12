@@ -45,5 +45,15 @@ export async function requireEntitlement(
     if (error) throw new Error(`Could not count projects: ${error.message}`);
     if ((count ?? 0) >= limit) throw new EntitlementError(feature, limit);
   }
+  // The credit allowance itself is enforced atomically by ai_reserve (lib/ai).
+  if (feature === 'ai.generate' && plan.limits.monthlyCredits <= 0) {
+    throw new EntitlementError(feature, 0);
+  }
+  if (feature === 'export.pdf' && !plan.limits.exports.includes('pdf')) {
+    throw new EntitlementError(feature);
+  }
+  if (feature === 'export.docx' && !plan.limits.exports.includes('docx')) {
+    throw new EntitlementError(feature);
+  }
   return plan;
 }

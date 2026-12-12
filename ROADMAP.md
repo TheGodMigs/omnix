@@ -87,6 +87,8 @@ Each milestone ends with a **review checkpoint**: a working preview deployment, 
 - Planner: intake, section generation with streaming, regenerate, manual edit, lock, Markdown export; PDF/DOCX export for Pro.
 - Usage meter in UI; per-user daily ceiling; AI disclosure.
 - **Exit:** a full plan generated end-to-end on a staging key; credits debited exactly once per request, refunded on failure (integration-tested with the test-only fake adapter).
+- **Founder decision (2026-12-12, F-3/F-4):** Anthropic Claude Haiku 5.5 for planner sections; allowances unchanged (Free 50, Plus 600, Pro 2,000 credits a month; 1 credit = $0.001). No second provider yet.
+- **Status (2026-12-12):** built on branch `m7-planner`: provider interface, Anthropic and test-only fake adapters, credit ledger with reserve/settle/refund functions, streaming planner with 10 sections, regenerate, hand edits, locking, Markdown export (all plans) and PDF/DOCX export (Pro), allowance meter on the dashboard and planner, daily ceiling, AI disclosure. pgTAP, unit, credit-integration (`pnpm test:ai`) and E2E tests pass locally. **Still open for the exit:** a full plan written on staging with a real key (needs `ANTHROPIC_API_KEY` in Vercel and the migration pushed).
 
 ### M8 · Account settings, hardening and launch prep (~5 days)
 

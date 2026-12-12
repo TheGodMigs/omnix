@@ -7,6 +7,9 @@ import {
   type ProjectRow,
 } from './model';
 
+// Server Actions import server-only modules; these tests never call them.
+vi.mock('@/modules/planner/actions', () => ({}));
+
 const row = (patch: Partial<ProjectRow> = {}): ProjectRow => ({
   id: '0b7a3c52-6f0e-4a8e-9a43-0f3e1c2d4b5a',
   type: 'invoice',

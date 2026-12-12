@@ -74,7 +74,7 @@ export function ProjectEditor({ project, draft }: { project: EditorProject; draf
 }
 
 /** Autosave state. Only one copy is announced to screen readers. */
-function SaveStatus({
+export function SaveStatus({
   status,
   onRetry,
   announce = false,

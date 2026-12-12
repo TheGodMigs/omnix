@@ -39,7 +39,13 @@ export function describeActivity(
   const createdAt = new Date(row.created_at);
   if (row.subject_type === 'project' && row.subject_id) {
     const verb =
-      row.kind === 'project.created' ? 'Created' : row.kind === 'project.edited' ? 'Edited' : null;
+      row.kind === 'project.created'
+        ? 'Created'
+        : row.kind === 'project.edited'
+          ? 'Edited'
+          : row.kind === 'planner.section_generated'
+            ? 'Wrote a section with AI in'
+            : null;
     if (verb) {
       const title = projectTitles.get(row.subject_id);
       return title

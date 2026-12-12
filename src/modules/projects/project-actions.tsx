@@ -13,6 +13,7 @@ import {
   setProjectArchived,
   type ProjectActionResult,
 } from './actions';
+import { PROJECT_TYPES } from './model';
 import type { EditorProject } from './project-editor';
 
 const DIALOG =
@@ -80,7 +81,10 @@ export function ProjectActions({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <p className="label">Invoice{archived ? ' · Archived' : ''}</p>
+          <p className="label">
+            {PROJECT_TYPES[project.type].label}
+            {archived ? ' · Archived' : ''}
+          </p>
           <h1 className="text-3xl font-semibold break-words">{title}</h1>
         </div>
         <div className="flex flex-wrap gap-2">

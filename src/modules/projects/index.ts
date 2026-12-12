@@ -1,4 +1,5 @@
 export {
+  createBlankBusinessPlan,
   createProject,
   deleteProject,
   duplicateProject,
@@ -8,6 +9,8 @@ export {
   setProjectArchived,
 } from './actions';
 export type { ProjectActionResult, SaveResult } from './actions';
+export { BusinessPlanEditor } from './business-plan-editor';
+export { NewBusinessPlanButton } from './new-business-plan-button';
 export { NewInvoiceButton } from './new-invoice-button';
 export { ProjectEditor, type EditorProject } from './project-editor';
 export { ProjectList } from './project-list';
