@@ -26,7 +26,7 @@ export function NewInvoiceButton({ atLimit }: { atLimit: boolean }) {
           {failure?.error ??
             'You’ve used all the saved projects on your plan. Delete one to make room, or compare plans to save more.'}{' '}
           {limitReached ? (
-            <Link href="/pricing" className="text-fg underline underline-offset-2">
+            <Link href="/app/billing" className="text-fg underline underline-offset-2">
               Compare plans
             </Link>
           ) : null}

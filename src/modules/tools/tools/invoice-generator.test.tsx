@@ -53,7 +53,10 @@ describe('InvoiceGeneratorTool', () => {
     }));
     fireEvent.click(screen.getByRole('button', { name: 'Save as project' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You’ve used all 3 saved projects');
-    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute('href', '/pricing');
+    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
+      'href',
+      '/app/billing',
+    );
   });
 
   it('inside a project, starts from the saved draft and reports edits only', () => {

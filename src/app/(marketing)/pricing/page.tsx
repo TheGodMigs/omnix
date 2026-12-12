@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { ButtonLink } from '@/components/ui/button';
+import { billingConfigured, stripeTestMode } from '@/lib/stripe';
 import { PlanCard, describeLimits, formatPrice, getPublicPlans } from '@/modules/billing';
 
 export const metadata: Metadata = {
@@ -10,6 +12,7 @@ export default async function PricingPage() {
   const plans = await getPublicPlans();
   const rows = plans.map((plan) => describeLimits(plan.limits));
   const labels = rows[0]?.map((row) => row.label) ?? [];
+  const open = billingConfigured();
 
   return (
     <div className="container-page flex flex-col gap-12 py-20">
@@ -18,14 +21,29 @@ export default async function PricingPage() {
         <h1 className="text-4xl font-semibold">Plans that add room, not friction</h1>
         <p className="text-fg-muted">
           Every plan includes the core file tools, processed on your device. Paid plans add capacity
-          for projects, AI and history. Prices are in USD, billed monthly. Subscriptions open when
-          OMNIX launches; no payment is taken today.
+          for projects, AI and history. Prices are in USD, billed monthly, plus sales tax or VAT
+          where it applies; cancel any time.{' '}
+          {open
+            ? stripeTestMode()
+              ? 'Payments are in test mode during the preview: no real card is charged.'
+              : 'Payments are handled securely by Stripe.'
+            : 'Subscriptions open when OMNIX launches; no payment is taken today.'}
         </p>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {plans.map((plan) => (
-          <PlanCard key={plan.id} plan={plan} highlighted={plan.id === 'pro'} />
+          <PlanCard key={plan.id} plan={plan} highlighted={plan.id === 'pro'}>
+            {open && plan.id !== 'free' ? (
+              <ButtonLink
+                href="/app/billing"
+                variant={plan.id === 'pro' ? 'primary' : 'secondary'}
+                className="w-full"
+              >
+                Choose {plan.name}
+              </ButtonLink>
+            ) : null}
+          </PlanCard>
         ))}
       </div>
 

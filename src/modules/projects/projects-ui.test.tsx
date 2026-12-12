@@ -58,7 +58,10 @@ describe('projects UI', () => {
   it('at the plan limit, disables New invoice and links to plans', () => {
     render(<NewInvoiceButton atLimit />);
     expect(screen.getByRole('button', { name: 'New invoice' })).toBeDisabled();
-    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute('href', '/pricing');
+    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
+      'href',
+      '/app/billing',
+    );
   });
 
   it('renames through a dialog and keeps autosave in step with the new version', async () => {
@@ -125,6 +128,9 @@ describe('projects UI', () => {
     render(<ProjectActions project={project} onVersion={vi.fn()} getExport={getExport} />);
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('You’ve used all 3 saved projects');
-    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute('href', '/pricing');
+    expect(screen.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
+      'href',
+      '/app/billing',
+    );
   });
 });

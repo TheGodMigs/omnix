@@ -1,8 +1,21 @@
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { describeLimits, formatPrice, type Plan } from './plans';
 
-export function PlanCard({ plan, highlighted = false }: { plan: Plan; highlighted?: boolean }) {
+export function PlanCard({
+  plan,
+  highlighted = false,
+  badge,
+  children,
+}: {
+  plan: Plan;
+  highlighted?: boolean;
+  /** Replaces the default "Most room" badge. */
+  badge?: string;
+  /** Actions under the limits (e.g. an upgrade button). */
+  children?: ReactNode;
+}) {
   const headingId = `plan-${plan.id}`;
   return (
     <section
@@ -19,7 +32,11 @@ export function PlanCard({ plan, highlighted = false }: { plan: Plan; highlighte
           </h3>
           <p className="mt-1 text-sm text-fg-muted">{plan.tagline}</p>
         </div>
-        {highlighted ? <Badge tone="accent">Most room</Badge> : null}
+        {badge ? (
+          <Badge tone="accent">{badge}</Badge>
+        ) : highlighted ? (
+          <Badge tone="accent">Most room</Badge>
+        ) : null}
       </div>
       <p className="flex items-baseline gap-1">
         <span className="font-mono text-4xl font-medium tracking-tight tabular-nums">
@@ -35,6 +52,7 @@ export function PlanCard({ plan, highlighted = false }: { plan: Plan; highlighte
           </div>
         ))}
       </dl>
+      {children ? <div className="mt-auto">{children}</div> : null}
     </section>
   );
 }

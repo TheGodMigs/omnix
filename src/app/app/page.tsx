@@ -103,8 +103,8 @@ export default async function DashboardPage({ searchParams }: PageProps<'/app'>)
             />
             <Readout label="Files per batch" value={plan.limits.batchFiles} />
           </dl>
-          <ButtonLink href="/pricing" variant="ghost" size="sm" className="self-start px-0">
-            Compare plans
+          <ButtonLink href="/app/billing" variant="ghost" size="sm" className="self-start px-0">
+            Plans and billing
           </ButtonLink>
         </section>
       </div>

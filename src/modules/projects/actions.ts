@@ -5,6 +5,8 @@ import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { requireEntitlement } from '@/lib/entitlements';
+import { EntitlementError } from '@/lib/errors';
 import { RULES, rateLimit } from '@/lib/rate-limit';
 import type { RateLimitRule } from '@/lib/rate-limit/rules';
 import { createSupabaseServerClient, getCurrentUser } from '@/lib/supabase/server';
@@ -35,23 +37,26 @@ const NOT_FOUND: Failure = { ok: false, error: 'That project no longer exists.' 
 /** Signed-in, rate-limited Supabase client acting as the user (RLS applies). */
 async function session(
   rule: RateLimitRule,
-): Promise<{ failure: Failure } | { failure: null; supabase: SupabaseClient }> {
+): Promise<{ failure: Failure } | { failure: null; supabase: SupabaseClient; userId: string }> {
   const user = await getCurrentUser();
   if (!user) return { failure: SIGNED_OUT };
   const limited = await rateLimit([{ rule, key: user.id }]);
   if (!limited.ok) return { failure: TOO_MANY };
-  return { failure: null, supabase: await createSupabaseServerClient() };
+  return { failure: null, supabase: await createSupabaseServerClient(), userId: user.id };
 }
 
-/** Maps the database's plan-limit error to a message with an upgrade path. */
-function limitFailure(error: { hint?: string; message: string }): Failure | null {
-  if (error.hint !== 'projects_limit') return null;
-  const cap = /\((\d+)\)/.exec(error.message)?.[1];
+function limitMessage(cap: number | string | null): Failure {
   return {
     ok: false,
     limitReached: true,
     error: `You’ve used all ${cap ?? 'the'} saved projects on your plan. Delete one to make room, or compare plans to save more.`,
   };
+}
+
+/** Maps the database's plan-limit error (the backstop) to a message with an upgrade path. */
+function limitFailure(error: { hint?: string; message: string }): Failure | null {
+  if (error.hint !== 'projects_limit') return null;
+  return limitMessage(/\((\d+)\)/.exec(error.message)?.[1] ?? null);
 }
 
 /** History records which project, never its content. Best effort: it must not block work. */
@@ -70,9 +75,15 @@ function revalidateProjects(id?: string) {
 }
 
 async function insertProject(
-  supabase: SupabaseClient,
+  { supabase, userId }: { supabase: SupabaseClient; userId: string },
   row: { type: string; title: string; data: unknown; schema_version: number },
 ): Promise<{ id: string } | Failure> {
+  try {
+    await requireEntitlement(userId, 'projects.create');
+  } catch (error) {
+    if (error instanceof EntitlementError) return limitMessage(error.limit);
+    throw error;
+  }
   const { data, error } = await supabase.from('projects').insert(row).select('id').single();
   if (error) {
     return limitFailure(error) ?? { ok: false, error: 'The project couldn’t be saved. Try again.' };
@@ -102,7 +113,7 @@ export async function createProject(raw: {
   } catch {
     return { error: 'Some fields are too long to save. Shorten them and try again.' };
   }
-  const result = await insertProject(s.supabase, {
+  const result = await insertProject(s, {
     type,
     title: invoiceTitle(data),
     data,
@@ -116,7 +127,7 @@ export async function createProject(raw: {
 export async function createBlankInvoice(): Promise<ProjectActionResult> {
   const s = await session(RULES.projectChangeByUser);
   if (s.failure) return s.failure;
-  const result = await insertProject(s.supabase, {
+  const result = await insertProject(s, {
     type: 'invoice',
     title: 'Untitled invoice',
     data: emptyInvoiceDraft(new Date().toISOString().slice(0, 10)),
@@ -227,7 +238,7 @@ export async function duplicateProject(rawId: string): Promise<ProjectActionResu
   const type = projectTypeSchema.safeParse(source.type);
   if (!type.success) return { ok: false, error: 'This project can’t be copied here.' };
 
-  const result = await insertProject(s.supabase, {
+  const result = await insertProject(s, {
     type: type.data,
     title: copyTitle(String(source.title)),
     data: parseProjectData(type.data, source.data),
