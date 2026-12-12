@@ -13,12 +13,14 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:stripe": "vitest run --config vitest.stripe.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "env:local": "node scripts/supabase-env.mjs --write"
+    "env:local": "node scripts/supabase-env.mjs --write",
+    "stripe:setup": "node scripts/stripe-setup.mjs"
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
@@ -33,6 +35,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "stripe": "23.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

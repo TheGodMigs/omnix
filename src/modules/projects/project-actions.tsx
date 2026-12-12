@@ -146,7 +146,7 @@ export function ProjectActions({
         <p role="alert" className="text-sm text-danger">
           {failure.error}{' '}
           {failure.limitReached ? (
-            <Link href="/pricing" className="underline underline-offset-2">
+            <Link href="/app/billing" className="underline underline-offset-2">
               Compare plans
             </Link>
           ) : null}

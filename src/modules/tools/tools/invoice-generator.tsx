@@ -286,7 +286,7 @@ export default function InvoiceGeneratorTool({
           <p role="alert" className="text-sm text-danger">
             {saveError.message}{' '}
             {saveError.limitReached ? (
-              <Link href="/pricing" className="underline underline-offset-2">
+              <Link href="/app/billing" className="underline underline-offset-2">
                 Compare plans
               </Link>
             ) : null}

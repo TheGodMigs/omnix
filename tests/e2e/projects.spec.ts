@@ -134,7 +134,7 @@ test.describe('saved projects', () => {
     );
     await expect(page.getByRole('link', { name: 'Compare plans' })).toHaveAttribute(
       'href',
-      '/pricing',
+      '/app/billing',
     );
 
     await page.goto('/app/projects');
