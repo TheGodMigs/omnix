@@ -14,12 +14,13 @@ import {
 } from 'react';
 import { writePreference } from '@/components/theme/theme-store';
 import { cn } from '@/lib/cn';
+import { PROJECT_TYPES, projectHref, type ProjectSummary } from '@/modules/projects';
 import { searchItems, type SearchGroup, type SearchItem } from './search';
 
 export type PaletteEntry = SearchItem &
   ({ href: Route } | { action: 'theme-light' | 'theme-dark' | 'theme-system' | 'sign-out' });
 
-const GROUP_ORDER: SearchGroup[] = ['Tools', 'Pages', 'Actions'];
+const GROUP_ORDER: SearchGroup[] = ['Tools', 'Projects', 'Pages', 'Actions'];
 
 /**
  * ⌘K / Ctrl+K command palette on a native <dialog> (focus trap, Escape, inert page)
@@ -28,9 +29,12 @@ const GROUP_ORDER: SearchGroup[] = ['Tools', 'Pages', 'Actions'];
 export function CommandPalette({
   entries,
   onSignOut,
+  searchProjects,
 }: {
   entries: PaletteEntry[];
   onSignOut: () => Promise<void>;
+  /** Server search over the user's projects (Postgres full-text, owner-only). */
+  searchProjects?: (query: string) => Promise<ProjectSummary[]>;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,12 +43,48 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const [, startTransition] = useTransition();
+  const [remote, setRemote] = useState<{ query: string; entries: PaletteEntry[] }>({
+    query: '',
+    entries: [],
+  });
+
+  // Project search runs on the server, shortly after typing pauses; stale answers are ignored.
+  useEffect(() => {
+    const q = query.trim();
+    if (!searchProjects || q.length < 2) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      searchProjects(q)
+        .then((projects) => {
+          if (!current) return;
+          setRemote({
+            query: q,
+            entries: projects.map((project) => ({
+              id: `project:${project.id}`,
+              title: project.title,
+              group: 'Projects',
+              keywords: [],
+              hint: PROJECT_TYPES[project.type].label,
+              href: projectHref(project.id),
+            })),
+          });
+        })
+        .catch(() => {});
+    }, 150);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query, searchProjects]);
 
   const results = useMemo(() => {
     const found = searchItems(query, entries, 30) as PaletteEntry[];
+    const projects =
+      remote.query === query.trim() && query.trim().length >= 2 ? remote.entries : [];
+    const all = [...found, ...projects];
     // Group in a stable order, keeping rank order within each group.
-    return GROUP_ORDER.flatMap((group) => found.filter((entry) => entry.group === group));
-  }, [query, entries]);
+    return GROUP_ORDER.flatMap((group) => all.filter((entry) => entry.group === group));
+  }, [query, entries, remote]);
 
   const open = () => {
     setQuery('');
@@ -128,8 +168,8 @@ export function CommandPalette({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={results.length ? `${listId}-${active}` : undefined}
-            aria-label="Search tools, pages and actions"
-            placeholder="Search tools, pages and actions…"
+            aria-label="Search tools, projects, pages and actions"
+            placeholder="Search tools, projects, pages and actions…"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);

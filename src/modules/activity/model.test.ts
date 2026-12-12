@@ -77,3 +77,27 @@ describe('groupByDay', () => {
     expect(groups[0]?.label).toBe('Yesterday');
   });
 });
+
+describe('project activity', () => {
+  const base = { id: 1, subject_type: 'project', created_at: '2026-12-11T10:00:00Z' } as const;
+  const id = '0b7a3c52-6f0e-4a8e-9a43-0f3e1c2d4b5a';
+
+  it('uses the current project title and links to it', () => {
+    const item = describeActivity(
+      { ...base, kind: 'project.created', subject_id: id },
+      new Map([[id, 'Acme April']]),
+    );
+    expect(item).toMatchObject({ title: 'Created Acme April', href: `/app/projects/${id}` });
+    expect(
+      describeActivity({ ...base, kind: 'project.edited', subject_id: id }, new Map([[id, 'Acme']]))
+        .title,
+    ).toBe('Edited Acme');
+  });
+
+  it('describes deleted projects without a link', () => {
+    expect(describeActivity({ ...base, kind: 'project.edited', subject_id: id })).toMatchObject({
+      title: 'Edited a project that has since been deleted',
+      href: null,
+    });
+  });
+});

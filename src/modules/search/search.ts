@@ -2,7 +2,7 @@
  * Client-side search over a small, static index (tools, pages, actions). No network:
  * results appear as you type. Projects join through a server query in M5.
  */
-export type SearchGroup = 'Tools' | 'Pages' | 'Actions';
+export type SearchGroup = 'Tools' | 'Projects' | 'Pages' | 'Actions';
 
 export type SearchItem = {
   id: string;

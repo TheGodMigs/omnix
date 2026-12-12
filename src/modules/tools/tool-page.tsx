@@ -3,7 +3,7 @@ import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { TOOL_CATEGORIES, type ToolDefinition, type ToolSlug } from './registry';
-import { ToolRuntimeProvider } from './runtime';
+import { ToolRuntimeProvider, type SaveAsProjectResult } from './runtime';
 import { ToolComponent } from './tool-component';
 import { PrivacyBadge } from './ui/privacy-badge';
 
@@ -12,6 +12,7 @@ export function ToolPage({
   backHref,
   batchLimit,
   onFirstUse,
+  saveAsProject,
   actions,
   footer,
 }: {
@@ -19,6 +20,7 @@ export function ToolPage({
   backHref: Route;
   batchLimit: number;
   onFirstUse?: () => Promise<unknown>;
+  saveAsProject?: (input: { type: 'invoice'; data: unknown }) => Promise<SaveAsProjectResult>;
   actions?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -41,7 +43,11 @@ export function ToolPage({
         <p className="max-w-[65ch] text-fg-muted">{tool.description}</p>
         <PrivacyBadge handlesFiles={tool.handlesFiles} />
       </header>
-      <ToolRuntimeProvider batchLimit={batchLimit} onFirstUse={onFirstUse}>
+      <ToolRuntimeProvider
+        batchLimit={batchLimit}
+        onFirstUse={onFirstUse}
+        saveAsProject={saveAsProject}
+      >
         <ToolComponent slug={tool.slug as ToolSlug} />
       </ToolRuntimeProvider>
       {footer}

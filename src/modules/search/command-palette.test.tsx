@@ -5,6 +5,8 @@ import { buildPaletteEntries } from './entries';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+// Server actions are not loaded in unit tests; project search is passed in as a prop.
+vi.mock('@/modules/projects/actions', () => ({}));
 
 function setup() {
   const onSignOut = vi.fn(async () => undefined);
@@ -63,5 +65,48 @@ describe('CommandPalette', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Search/ }));
     await expectNoAxeViolations(document.body);
+  });
+
+  it('finds saved projects through server search and opens them', async () => {
+    const searchProjects = vi.fn(async () => [
+      {
+        id: '0b7a3c52-6f0e-4a8e-9a43-0f3e1c2d4b5a',
+        type: 'invoice' as const,
+        title: 'Acme March invoice',
+        archived: false,
+        updatedAt: '2026-12-11T10:00:00Z',
+      },
+    ]);
+    render(
+      <main>
+        <CommandPalette
+          entries={buildPaletteEntries()}
+          onSignOut={vi.fn(async () => undefined)}
+          searchProjects={searchProjects}
+        />
+      </main>,
+    );
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acme' } });
+    const option = await screen.findByRole('option', { name: /Acme March invoice/ });
+    expect(searchProjects).toHaveBeenCalledWith('acme');
+    expect(option).toHaveTextContent('Invoice');
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(push).toHaveBeenCalledWith('/app/projects/0b7a3c52-6f0e-4a8e-9a43-0f3e1c2d4b5a');
+  });
+
+  it('does not search projects for a single character', async () => {
+    const searchProjects = vi.fn(async () => []);
+    render(
+      <CommandPalette
+        entries={buildPaletteEntries()}
+        onSignOut={vi.fn(async () => undefined)}
+        searchProjects={searchProjects}
+      />,
+    );
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(searchProjects).not.toHaveBeenCalled();
   });
 });

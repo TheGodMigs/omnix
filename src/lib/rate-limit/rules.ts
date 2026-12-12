@@ -18,4 +18,8 @@ export const RULES = {
   activityByUser: { id: 'activity:user', limit: 240, windowSeconds: 3600 },
   favoritesByUser: { id: 'favorites:user', limit: 120, windowSeconds: 3600 },
   activityClearByUser: { id: 'activity-clear:user', limit: 10, windowSeconds: 3600 },
+  // Autosave runs about once a second while typing, so saves get the most room.
+  projectSaveByUser: { id: 'project-save:user', limit: 2400, windowSeconds: 3600 },
+  projectChangeByUser: { id: 'project-change:user', limit: 120, windowSeconds: 3600 },
+  projectSearchByUser: { id: 'project-search:user', limit: 600, windowSeconds: 3600 },
 } as const satisfies Record<string, RateLimitRule>;

@@ -2,6 +2,9 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import {
   computeTotals,
+  emptyInvoiceDraft,
+  invoiceDraftSchema,
+  invoiceTitle,
   formatMoney,
   InvoiceRenderError,
   invoiceSchema,
@@ -92,5 +95,46 @@ describe('renderInvoicePdf character support', () => {
       notes: 'Merci • €100 paid',
     });
     await expect(renderInvoicePdf(invoice)).resolves.toBeInstanceOf(Uint8Array);
+  });
+});
+
+describe('invoice drafts (saved in projects)', () => {
+  it('keeps unfinished work and reads missing or malformed fields as empty', () => {
+    const draft = invoiceDraftSchema.parse({
+      number: 'INV-9',
+      currency: 'JPY',
+      to: 'not an object',
+      items: [{ description: 'Design', quantity: '2', unitPrice: '' }, 42],
+    });
+    expect(draft.number).toBe('INV-9');
+    expect(draft.currency).toBe('USD');
+    expect(draft.to).toEqual({ name: '', details: '' });
+    expect(draft.items).toEqual([
+      { description: 'Design', quantity: '2', unitPrice: '' },
+      { description: '', quantity: '1', unitPrice: '' },
+    ]);
+    expect(draft.notes).toBe('');
+  });
+
+  it('refuses oversized fields and item lists', () => {
+    expect(invoiceDraftSchema.parse({ notes: 'x'.repeat(1001) }).notes).toBe('');
+    const items = Array.from({ length: 101 }, () => ({
+      description: '',
+      quantity: '1',
+      unitPrice: '',
+    }));
+    expect(invoiceDraftSchema.parse({ items }).items).toEqual([]);
+  });
+
+  it('round-trips an empty draft unchanged', () => {
+    const empty = emptyInvoiceDraft('2026-12-11');
+    expect(invoiceDraftSchema.parse(empty)).toEqual(empty);
+  });
+
+  it('builds a readable title', () => {
+    expect(invoiceTitle({ number: ' INV-7 ', to: { name: 'Acme Ltd', details: '' } })).toBe(
+      'Invoice INV-7 · Acme Ltd',
+    );
+    expect(invoiceTitle({ number: '', to: { name: '', details: '' } })).toBe('Untitled invoice');
   });
 });

@@ -156,7 +156,7 @@ interface AIProvider {
 
 - Client: in-memory index of the tool registry + static routes (Fuse-style fuzzy match, no network).
 - Server: `search_user_content(q text)` SQL function (`security invoker`, so RLS applies) over a generated `tsvector` on projects. Results are merged and ranked client-side.
-- **As built (M4):** `src/modules/search` — `search.ts` scores tokens (title prefix > word start > substring > keyword > compact fuzzy match from a word start; every token must match), no dependency. `command-palette.tsx` is a native `<dialog>` with the ARIA combobox/listbox pattern, opened by ⌘K / Ctrl+K or the top-bar button; it lists tools, pages and actions (theme, sign out). `search_user_content` arrives with projects in M5.
+- **As built (M4):** `src/modules/search` — `search.ts` scores tokens (title prefix > word start > substring > keyword > compact fuzzy match from a word start; every token must match), no dependency. `command-palette.tsx` is a native `<dialog>` with the ARIA combobox/listbox pattern, opened by ⌘K / Ctrl+K or the top-bar button; it lists tools, pages and actions (theme, sign out). `search_user_content` (M5) adds the user's projects as a "Projects" group, queried on the server 150 ms after typing pauses (two or more characters).
 
 ## 4. Database schema (Phase 1)
 
@@ -256,6 +256,8 @@ create index on activity_events (user_id, created_at desc);
 
 As built in M3 (`20261211000200_favorites_and_activity.sql`), the checks are narrower and widen as features ship: `favorites.item_type` allows only `'tool'` and `activity_events.kind` only `'tool.used'`; ids must be slugs; `user_id` defaults to `auth.uid()`; users cannot set `activity_events.created_at` (column grants) or edit events. The favorites plan limit is enforced by a `before insert` trigger using `plan_limit()` and `user_plan_id()` (the latter returns `'free'` until M6 replaces it). History retention by plan (`history_days`) is enforced since M4 (`20261211000300_activity_retention.sql`): the select policy hides events older than `history_cutoff(uid)`, and `purge_expired_activity()` (security definer, not callable by clients) deletes them nightly via `pg_cron` at 03:17 UTC. The `pg_cron` extension must be enabled on hosted projects (Supabase allows it).
 
+Projects as built in M5 (`20261211000400_projects.sql`): `type` allows only `'invoice'` until the planner adds `'business_plan'` (M7); `workspace_id` is not created yet (it arrives with Workspace). Titles are trimmed, 1–200 characters; `data` must be a JSON object under 1 MB and is validated by zod per type on every read and write (`invoiceDraftSchema` tolerates unfinished drafts). Users can insert only `type, title, data, schema_version` and update only `title, data, schema_version, archived_at`; `owner_id` defaults to `auth.uid()` and `updated_at` is set by a trigger (`clock_timestamp()`). Autosave sends the `updated_at` it last saw and updates with `where updated_at = expected`: no row updated means the project changed elsewhere, and the editor stops with a conflict message instead of overwriting. The plan limit is a `before insert` trigger (`enforce_projects_limit`, advisory-locked per user) using `plans.limits.projects`; `null` means unlimited with an abuse cap of 1,000; archived projects count until deleted. `search_user_content(q, max_results)` is `security invoker` (RLS applies), matches title words as prefixes and skips archived projects. Activity gains `project.created` and `project.edited` (at most one "edited" entry per project per 30 minutes); titles are never copied into history but looked up when it is read, so renamed projects show their new name and deleted ones read "a project that has since been deleted".
+
 ```sql
 
 create table credit_ledger (                  -- foundation for OMX Credits
@@ -281,16 +283,16 @@ create table ai_usage (
 
 ### RLS policy summary
 
-| Table                                           | select                    | insert                                                   | update                                           | delete              |
-| ----------------------------------------------- | ------------------------- | -------------------------------------------------------- | ------------------------------------------------ | ------------------- |
-| plans                                           | everyone (active rows)    | —                                                        | —                                                | —                   |
-| profiles                                        | own                       | via trigger                                              | own (limited columns)                            | via auth cascade    |
-| billing_customers, subscriptions, stripe_events | own (stripe_events: none) | service role                                             | service role                                     | service role        |
-| projects                                        | `owner_id = auth.uid()`   | own + plan limit check (`can_create_project()` function) | own                                              | own                 |
-| plan_sections                                   | via owning project        | via owning project                                       | via owning project, `locked` respected by server | via owning project  |
-| favorites                                       | own                       | own + limit check                                        | —                                                | own                 |
-| activity_events                                 | own                       | own (kind allow-list via check)                          | —                                                | own (clear history) |
-| credit_ledger, ai_usage                         | own                       | service role (security-definer functions)                | —                                                | —                   |
+| Table                                           | select                    | insert                                                    | update                                           | delete              |
+| ----------------------------------------------- | ------------------------- | --------------------------------------------------------- | ------------------------------------------------ | ------------------- |
+| plans                                           | everyone (active rows)    | —                                                         | —                                                | —                   |
+| profiles                                        | own                       | via trigger                                               | own (limited columns)                            | via auth cascade    |
+| billing_customers, subscriptions, stripe_events | own (stripe_events: none) | service role                                              | service role                                     | service role        |
+| projects                                        | `owner_id = auth.uid()`   | own + plan limit check (`enforce_projects_limit` trigger) | own                                              | own                 |
+| plan_sections                                   | via owning project        | via owning project                                        | via owning project, `locked` respected by server | via owning project  |
+| favorites                                       | own                       | own + limit check                                         | —                                                | own                 |
+| activity_events                                 | own                       | own (kind allow-list via check)                           | —                                                | own (clear history) |
+| credit_ledger, ai_usage                         | own                       | service role (security-definer functions)                 | —                                                | —                   |
 
 Column-level grants stop users updating `profiles.id`, `projects.owner_id`, etc. Atomic credit spending uses a `security definer` function with `for update` locking on a per-user row and a fixed `search_path`. Every policy has a pgTAP test proving user A cannot read or write user B's rows.
 
